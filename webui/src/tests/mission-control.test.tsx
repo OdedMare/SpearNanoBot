@@ -397,17 +397,6 @@ describe("MissionControlView & WorkspaceTopBar", () => {
     expect(onSelectTemp).not.toHaveBeenCalled();
 
     await resetScenario();
-    const onDismiss = vi.fn();
-    const onRequestUpdate = vi.fn();
-    render(topBar({ availableUpdate: { version: "0.3.6", installationMethod: "container", onDismiss, onRequestUpdate },
-      onOpenUpdates: vi.fn() }));
-    fireEvent.click(screen.getByRole("button", { name: "Update available v0.3.6" }));
-    expect(screen.getByRole("button", { name: "View details" })).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss update notice" }));
-    expect(onDismiss).toHaveBeenCalledOnce();
-    expect(onRequestUpdate).not.toHaveBeenCalled();
-
-    await resetScenario();
     const onSelectDuplicate = vi.fn();
     const duplicateIntelligence = buildFixture([], { titleOverrides: { "websocket:alpha-run": "Fix arm64 cache" } });
     render(topBar({ intelligence: duplicateIntelligence, onSelectSession: onSelectDuplicate }));

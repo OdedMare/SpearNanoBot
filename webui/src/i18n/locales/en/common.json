@@ -1817,6 +1817,16 @@
       "signOutConfirmDescription": "Stored OAuth credentials for {{provider}} will be revoked. You will need to sign in again to use models from this provider.",
       "signingOut": "Signing out"
     },
+    "skillhub": {
+      "description": "Connect your organization's SkillHub server to browse and install its skills.",
+      "connect": "Connect",
+      "edit": "Connection settings",
+      "url": "Server address",
+      "token": "Access token (optional)",
+      "tokenHelp": "Needed only for team or private skills. Leave empty to keep the saved token.",
+      "save": "Save",
+      "empty": "This server has no skills yet."
+    },
     "skills": {
       "views": "Skills views",
       "installedTab": "Installed",

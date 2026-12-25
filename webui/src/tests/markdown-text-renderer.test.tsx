@@ -315,7 +315,7 @@ describe("MarkdownTextRenderer", () => {
     expect(screen.queryByRole("img", { name: "index.html" })).not.toBeInTheDocument();
   });
 
-  it("renders compact link rows with favicon fallback and keeps document lists ordinary", () => {
+  it("renders compact link rows without contacting the site and keeps document lists ordinary", () => {
     render(
       <MarkdownTextRenderer>
         {
@@ -372,16 +372,7 @@ describe("MarkdownTextRenderer", () => {
     const link = screen.getByRole("link", {
       name: "Open link: Savills Hong Kong Corporate Relocation - Corporate relocation services",
     });
-    const favicon = () => link.querySelector("img");
-    expect(favicon()).toHaveAttribute("src", "https://favicon.im/www.savills.com.hk?larger=true");
-    fireEvent.error(favicon()!);
-    expect(favicon()).toHaveAttribute("src", "https://www.google.com/s2/favicons?domain=www.savills.com.hk&sz=64");
-    fireEvent.error(favicon()!);
-    expect(favicon()).toHaveAttribute("src", "https://icons.duckduckgo.com/ip3/www.savills.com.hk.ico");
-    fireEvent.error(favicon()!);
-    expect(favicon()).toHaveAttribute("src", "https://www.savills.com.hk/favicon.ico");
-    fireEvent.error(favicon()!);
-    expect(favicon()).not.toBeInTheDocument();
+    expect(link.querySelector("img")).toBeNull();
     expect(link.querySelector("svg")).toBeInTheDocument();
     expect(container).not.toHaveTextContent("SC");
   });
@@ -545,7 +536,7 @@ describe("MarkdownTextRenderer", () => {
         expect(screen.getByRole("link", { name: "Open link: Hard break title" }), label)
           .toHaveAttribute("href", "https://example.net/hard-break");
         expect(standalone.container.querySelectorAll("li.list-none"), label).toHaveLength(3);
-        expect(standalone.container.querySelectorAll("img"), label).toHaveLength(3);
+        expect(standalone.container.querySelector("img"), label).toBeNull();
         cleanup();
       }
     });

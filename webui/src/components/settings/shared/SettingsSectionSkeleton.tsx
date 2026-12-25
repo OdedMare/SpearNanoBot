@@ -7,7 +7,6 @@ import { SettingsGroup, SettingsRow, StatusPill } from "@/components/settings/sh
 import { SkeletonStatus } from "@/components/settings/shared/SkeletonStatus";
 import { RUNTIME_CONFIG_FIELDS, RUNTIME_CONFIG_GROUPS, type RuntimeConfigPage } from "@/components/settings/system/runtime-config-fields";
 import { TokenUsageStudioSkeletonContent } from "@/components/settings/TokenUsageSkeleton";
-import { Button } from "@/components/ui/button";
 import { ToggleButtonSkeleton } from "@/components/ui/toggle-button";
 import { cn } from "@/lib/utils";
 
@@ -17,21 +16,6 @@ const block = "rounded bg-muted-foreground/20";
 function Title({ heading = false, hint = false }: { heading?: boolean; hint?: boolean }) {
   return <div className={cn("settings-section-title flex h-5 items-center", heading && "!m-0 !p-0", hint && "touch-target-48")}>
     <div className={cn(block, "h-3 w-24")} />
-  </div>;
-}
-
-function LangfuseRow() {
-  const { t } = useTranslation();
-  return <div data-settings-skeleton-row className="settings-row">
-    <div><span className="touch-target-48 inline-flex items-center text-control-label">
-      <span className={cn(block, "h-3.5 text-transparent")}>Langfuse</span>
-    </span></div>
-    <div className="settings-control">
-      <Button asChild size="sm" variant="outline" className="pointer-events-none rounded-full border-transparent bg-muted-foreground/20 text-transparent">
-        <span>{t("settings.observability.install")}</span>
-      </Button>
-      <span className="ms-3 inline-flex"><ToggleButtonSkeleton /></span>
-    </div>
   </div>;
 }
 
@@ -142,24 +126,16 @@ export function SettingsSectionSkeleton({ section, showRestart = false, sandboxS
       </SettingsGroup><div className="settings-footer flex items-center justify-between gap-2"><div className="flex h-11 items-center sm:h-9"><div className={cn(block, "h-3 w-20")} /></div><div className="flex h-11 items-center sm:h-9"><div className={cn(block, "h-3 w-28")} /></div></div></section>;
       break;
     case "runtime":
-      content = <><RuntimeGroups page="runtime" /><section><Title /><SettingsGroup><LangfuseRow /></SettingsGroup></section><Group controls={showRestart ? ["text", "text", "input"] : ["text", "text"]} /></>;
+      content = <><RuntimeGroups page="runtime" /><Group controls={showRestart ? ["text", "text", "input"] : ["text", "text"]} /></>;
       break;
     case "advanced":
       content = <RuntimeGroups page="advanced" sandboxSupported={sandboxSupported} />;
       break;
     case "about":
-      content = <AboutSettingsLayout starLink={null} versionCheck={
-        <SettingsGroup><SettingsRow title={
-          <div className="flex h-5 items-center gap-2.5">
-            <span className={cn(block, "h-3.5 text-transparent")}>{t("settings.about.version")}</span>
-            <span className={cn(block, "h-3 text-[13px] font-normal text-transparent opacity-70")}>nanobot</span>
-          </div>
-        }><div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 text-[13px] leading-5"><span className={cn(block, "h-3.5 w-3.5")} /><span className={cn(block, "text-transparent")}>{t("settings.about.upToDate")}</span></div>
-          <div className={cn(block, "touch-target-48 h-8 w-8 rounded-full")} />
-        </div></SettingsRow></SettingsGroup>
-      } links={
-        <SettingsGroup>{[0, 1, 2].map((index) => <div key={index} className="settings-list-row flex items-center gap-3"><div className={cn(block, "h-4 w-4")} /><div className={cn(block, "h-3.5 w-28")} /></div>)}</SettingsGroup>
+      content = <AboutSettingsLayout version={
+        <SettingsGroup><SettingsRow title={<span className={cn(block, "h-3.5 text-transparent")}>{t("settings.about.version")}</span>}>
+          <span className={cn(block, "h-3 text-[13px] text-transparent")}>nanobot</span>
+        </SettingsRow></SettingsGroup>
       } />;
       break;
   }

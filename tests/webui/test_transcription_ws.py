@@ -22,6 +22,7 @@ async def test_webui_transcribe_audio_rejects_unconfigured_provider(
 ) -> None:
     config_path = tmp_path / "config.json"
     config = Config()
+    config.transcription.enabled = True
     config.transcription.provider = "groq"
     save_config(config, config_path)
     monkeypatch.setattr("nanobot.config.loader._current_config_path", config_path)
@@ -50,6 +51,7 @@ async def test_webui_transcription_uses_explicit_gateway_config(
     default.transcription.provider = "groq"
     default.providers.groq.api_key = "gsk-global"
     gateway = Config()
+    gateway.transcription.enabled = True
     gateway.transcription.provider = "groq"
     save_config(default, default_path)
     save_config(gateway, gateway_path)
@@ -74,6 +76,7 @@ async def test_webui_transcribe_audio_rejects_unsupported_mime(
 ) -> None:
     config_path = tmp_path / "config.json"
     config = Config()
+    config.transcription.enabled = True
     config.transcription.provider = "groq"
     config.providers.groq.api_key = "gsk-test"
     save_config(config, config_path)
@@ -96,6 +99,7 @@ async def test_webui_transcribe_audio_rejects_oversized_audio(
 ) -> None:
     config_path = tmp_path / "config.json"
     config = Config()
+    config.transcription.enabled = True
     config.transcription.provider = "groq"
     config.transcription.max_upload_mb = 1
     config.providers.groq.api_key = "gsk-test"
@@ -122,6 +126,7 @@ async def test_webui_transcribe_audio_returns_text_and_removes_temp_file(
     media_dir = tmp_path / "media"
     media_dir.mkdir()
     config = Config()
+    config.transcription.enabled = True
     config.transcription.provider = "groq"
     config.providers.groq.api_key = "gsk-test"
     save_config(config, config_path)

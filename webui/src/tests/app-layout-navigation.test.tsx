@@ -1,7 +1,6 @@
 import { scenario, connectSpy, requestMutationSpy, updateActiveDialogueSpy, getTopBar, clickTopBarMenuItem, mockFetchRoutes, baseSettingsPayload, resetAppScenario, openTopBarGlobalMenu } from "./app-layout-fixture";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { DEFAULT_TRANSCRIPTION_SETTINGS } from "@/components/settings/capabilities/TranscriptionSettings";
 import App from "@/App";
 import userEvent, { PointerEventsCheckLevel } from "@testing-library/user-event";
 import { openOverview } from "./open-overview";
@@ -11,7 +10,6 @@ describe("App layout", () => {
     {
       mockFetchRoutes({
         "/api/settings": baseSettingsPayload(),
-        "/api/settings/version-check": { updateAvailable: null },
       });
       render(<App />);
       await waitFor(() => expect(connectSpy).toHaveBeenCalled());
@@ -26,10 +24,11 @@ describe("App layout", () => {
       fireEvent.click(within(nav).getByRole("button", { name: "Models" }));
       expect(await screen.findByText("Model presets")).toBeInTheDocument();
       fireEvent.click(within(nav).getByRole("button", { name: "Capabilities" }));
-      expect(screen.getByRole("switch", { name: "Image generation" })).toBeInTheDocument();
+      for (const name of ["Image generation", "Transcription", "Web access"]) {
+        expect(screen.queryByRole("switch", { name })).not.toBeInTheDocument();
+      }
       fireEvent.click(within(nav).getByRole("button", { name: "About" }));
-      expect(await screen.findByText("You're up to date")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Check again" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Check/ })).not.toBeInTheDocument();
     }
 
     await resetAppScenario();
@@ -40,8 +39,8 @@ describe("App layout", () => {
       render(<App />);
 
       await waitFor(() => expect(connectSpy).toHaveBeenCalled());
-      expect(await screen.findByRole("dialog", { name: "Transcription" })).toBeInTheDocument();
-      expect(window.location.hash).toBe("#/settings?section=voice");
+      expect(await screen.findByRole("navigation", { name: "Settings sections" })).toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: "Transcription" })).not.toBeInTheDocument();
     }
 
     await resetAppScenario();
@@ -117,14 +116,13 @@ describe("App layout", () => {
       expect(modelsButton).toHaveAttribute("aria-current", "page");
       expect(settingsHighlight).toHaveAttribute("data-active-id", "models");
 
-      const voiceButton = within(settingsNav).getByRole("button", {
+      const capabilitiesButton = within(settingsNav).getByRole("button", {
         name: "Capabilities",
       });
-      fireEvent.click(voiceButton);
+      fireEvent.click(capabilitiesButton);
 
-      expect(await screen.findByRole("switch", { name: "Transcription" })).toBeInTheDocument();
       expect(window.location.hash).toBe("#/settings?section=capabilities");
-      expect(voiceButton).toHaveAttribute("aria-current", "page");
+      expect(capabilitiesButton).toHaveAttribute("aria-current", "page");
       expect(settingsHighlight).toHaveAttribute("data-active-id", "capabilities");
     }
 
@@ -269,64 +267,7 @@ describe("App layout", () => {
     }
   }, 25_000);
 
-  it("completes settings and channel drafts across history navigation and retains capability drafts", async () => {
-    for (const saved of [true, false]) {
-      await resetAppScenario();
-      const payload = { ...baseSettingsPayload(), transcription: { ...DEFAULT_TRANSCRIPTION_SETTINGS, language: "en" } };
-      mockFetchRoutes({ "/api/settings": payload });
-      let resolveSave!: (value: unknown) => void;
-      let rejectSave!: (error: Error) => void;
-      requestMutationSpy.mockImplementationOnce(() => new Promise((resolve, reject) => { resolveSave = resolve; rejectSave = reject; }));
-      window.history.replaceState(null, "", "/#/settings?section=voice");
-      render(<App />);
-      await act(async () => { await import("@/components/settings/SettingsView"); });
-      const language = await screen.findByPlaceholderText("Auto");
-      fireEvent.focus(language);
-      fireEvent.change(language, { target: { value: "ja" } });
-      expect(requestMutationSpy).not.toHaveBeenCalled();
-      act(() => {
-        window.history.replaceState(null, "", "/#/settings?section=models");
-        window.dispatchEvent(new PopStateEvent("popstate"));
-      });
-      await waitFor(() => expect(requestMutationSpy).toHaveBeenCalledWith(
-        "settings.transcription.update", expect.objectContaining({ language: "ja" }), 20_000,
-      ));
-      expect(window.location.hash).toBe("#/settings?section=voice");
-      expect(language).toHaveValue("ja");
-      await act(async () => {
-        if (saved) resolveSave({ ...payload, transcription: { ...payload.transcription, language: "ja" } });
-        else rejectSave(new Error("Save failed"));
-      });
-      if (saved) {
-        await waitFor(() => expect(window.location.hash).toBe("#/settings?section=models"));
-        expect(await screen.findByText("Model presets")).toBeInTheDocument();
-      } else {
-        expect(window.location.hash).toBe("#/settings?section=voice");
-        expect(language).toHaveValue("ja");
-        expect(await screen.findByText("Save failed")).toBeVisible();
-      }
-    }
-
-    await resetAppScenario();
-    {
-      const payload = { ...baseSettingsPayload(), transcription: { ...DEFAULT_TRANSCRIPTION_SETTINGS, language: "en" } };
-      mockFetchRoutes({ "/api/settings": payload });
-      window.history.replaceState(null, "", "/#/settings?section=voice");
-      render(<App />);
-      await act(async () => { await import("@/components/settings/SettingsView"); });
-      const language = await screen.findByPlaceholderText("Auto");
-      fireEvent.focus(language);
-      fireEvent.change(language, { target: { value: "ja" } });
-      fireEvent.click(screen.getByRole("button", { name: "Configure provider" }));
-      expect(await screen.findByText("Model presets")).toBeInTheDocument();
-      expect(window.location.hash).toBe("#/settings?section=models");
-      expect(requestMutationSpy).not.toHaveBeenCalled();
-      fireEvent.click(within(screen.getByRole("navigation", { name: "Settings sections" })).getByRole("button", { name: "Capabilities" }));
-      fireEvent.click(within(screen.getByRole("region", { name: "Transcription" })).getByRole("button", { name: "Configure" }));
-      expect(screen.getByPlaceholderText("Auto")).toHaveValue("ja");
-    }
-
-    await resetAppScenario();
+  it("coordinates history navigation with view transitions and unsaved drafts", async () => {
     {
       await import("@/components/session/MissionControlView");
       scenario.mockSessions = [{
@@ -684,7 +625,7 @@ describe("App layout", () => {
 });
 
 describe("App layout", () => {
-  it("manages Skills list, details, toggle, custom deletion, and marketplace install", async () => {
+  it("manages Skills list, details, toggle, and custom deletion", async () => {
     {
       const longSkillDescription = [
         "Work with GitHub repositories, issues, pull requests, releases, workflows,",
@@ -907,199 +848,6 @@ describe("App layout", () => {
         ).not.toBeInTheDocument();
       });
       expect(screen.getByText("No skills are available")).toBeInTheDocument();
-    }
-
-    await resetAppScenario();
-    {
-      let finishInstall!: (value: unknown) => void;
-      const pendingInstall = new Promise<unknown>((resolve) => {
-        finishInstall = resolve;
-      });
-      const installedPayload = {
-        skills: [
-          {
-            name: "react-testing",
-            description: "Test React apps.",
-            source: "workspace",
-            available: true,
-          },
-          { name: "cron", description: "Schedule reminders.", source: "builtin", available: true },
-        ],
-        last_action: {
-          installed: true,
-          already_installed: false,
-          name: "react-testing",
-        },
-      };
-      mockFetchRoutes({
-        "/api/settings": baseSettingsPayload(),
-        "/api/settings/cli-apps": { apps: [], installed_count: 0, catalog_updated_at: "2026-04-18" },
-        "/api/settings/mcp-presets": { presets: [], installed_count: 0 },
-        "/api/webui/skills": {
-          skills: [
-            { name: "cron", description: "Schedule reminders.", source: "builtin", available: true },
-          ],
-        },
-        "/api/webui/skills/trending?provider=all": {
-          period: "mixed",
-          provider: "all",
-          install_supported: true,
-          skills: [
-            {
-              id: "vercel-labs/skills/find-skills",
-              skill_id: "find-skills",
-              name: "find-skills",
-              source: "vercel-labs/skills",
-              provider: "skills_sh",
-              installs: 14_481,
-              url: "https://skills.sh/vercel-labs/skills/find-skills",
-              installed: false,
-              install_supported: true,
-              metric: "installs_24h",
-              rank: 18,
-            },
-            {
-              id: "skillhub:ima-skills",
-              skill_id: "ima-skills",
-              name: "ima-skills",
-              source: "@tencent-adm/ima-skills",
-              provider: "skillhub",
-              installs: 11_831,
-              downloads: 142_525,
-              url: "https://skillhub.cn/skills/tencent-adm/ima-skills",
-              installed: false,
-              install_supported: true,
-              metric: "installs_total",
-              version: "1.1.8",
-              verified: true,
-              rank: 1,
-            },
-          ],
-        },
-        "/api/webui/skills/trends?id=vercel-labs%2Fskills%2Ffind-skills": {
-          trends: {
-            "vercel-labs/skills/find-skills": [20, 32, 28, 45, 41, 50, 62, 58],
-          },
-        },
-        "/api/webui/skills/search?q=React&provider=all": {
-          query: "React",
-          provider: "all",
-          install_supported: true,
-          skills: [
-            {
-              id: "acme/agent-skills/react-testing",
-              skill_id: "react-testing",
-              name: "React Testing",
-              source: "acme/agent-skills",
-              provider: "skills_sh",
-              installs: 42,
-              url: "https://skills.sh/acme/agent-skills/react-testing",
-              installed: false,
-              install_supported: true,
-              metric: "installs_total",
-            },
-            {
-              id: "skillhub:react",
-              skill_id: "react",
-              name: "React",
-              source: "@ivangdavila/react",
-              provider: "skillhub",
-              installs: 693,
-              downloads: 7_718,
-              url: "https://skillhub.cn/skills/ivangdavila/react",
-              installed: false,
-              install_supported: true,
-              metric: "installs_total",
-              version: "1.0.4",
-            },
-          ],
-        },
-        "/api/webui/skills/trends?id=acme%2Fagent-skills%2Freact-testing": {
-          trends: { "acme/agent-skills/react-testing": [] },
-        },
-      });
-      requestMutationSpy.mockImplementationOnce(() => pendingInstall);
-
-      render(<App />);
-
-      await waitFor(() => expect(connectSpy).toHaveBeenCalled());
-      await clickTopBarMenuItem(/^Skills/);
-      const selectView = async (view: string) => {
-        const views = await screen.findByRole("radiogroup", { name: "Skills views" });
-        await userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never }).click(within(views).getByRole("radio", { name: view }));
-      };
-      await selectView("Marketplace");
-      expect(
-        await screen.findByRole("heading", { name: "Popular skills" }),
-      ).toBeInTheDocument();
-      expect(screen.getByText("find-skills")).toBeInTheDocument();
-      expect(screen.getByText("ima-skills")).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "Open ima-skills on SkillHub" })).toHaveAttribute(
-        "href", "https://skillhub.cn/skills/tencent-adm/ima-skills",
-      );
-      expect(screen.getByRole("link", { name: "Open SkillHub" })).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "Open skills.sh" })).toBeInTheDocument();
-      expect(screen.getByText(/14,481 installs \/ 24h/)).toBeInTheDocument();
-      expect(screen.queryByText(/11,831 installs/)).not.toBeInTheDocument();
-      const sources = within(screen.getByRole("radiogroup", { name: "Skill source" }));
-      fireEvent.click(sources.getByRole("radio", { name: "SkillHub" }));
-      expect(screen.getByText("ima-skills")).toBeInTheDocument();
-      expect(screen.queryByText("find-skills")).not.toBeInTheDocument();
-      expect(
-        vi.mocked(fetch).mock.calls.some(
-          ([input]) =>
-            String(input) === "/api/webui/skills/trending?provider=skillhub",
-        ),
-      ).toBe(false);
-      fireEvent.click(sources.getByRole("radio", { name: "All" }));
-      expect(screen.getByText("find-skills")).toBeInTheDocument();
-      expect(screen.getByText("ima-skills")).toBeInTheDocument();
-      expect(
-        await screen.findByRole("img", { name: "8-week install trend" }),
-      ).toBeInTheDocument();
-      fireEvent.change(screen.getByRole("textbox", { name: "Search skills" }), {
-        target: { value: "React" },
-      });
-
-      expect(await screen.findByText("React Testing")).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "Open React on SkillHub" })).toHaveAttribute(
-        "href", "https://skillhub.cn/skills/ivangdavila/react",
-      );
-      fireEvent.click(screen.getByRole("button", { name: "Install React Testing" }));
-      expect(
-        await screen.findByRole("heading", { name: "Install React Testing?" }),
-      ).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: "Install skill" }));
-
-      await waitFor(() => {
-        expect(requestMutationSpy).toHaveBeenCalledWith(
-          "skill.install",
-          {
-            provider: "skills_sh",
-            source: "acme/agent-skills",
-            skill: "react-testing",
-          },
-          150_000,
-        );
-      });
-      await selectView("Installed");
-      await selectView("Marketplace");
-      expect(screen.getByRole("textbox", { name: "Search skills" })).toHaveValue("React");
-      fireEvent.change(screen.getByRole("textbox", { name: "Search skills" }), { target: { value: "" } });
-      expect(
-        await screen.findByRole("button", { name: "Install find-skills" }),
-      ).toBeDisabled();
-
-      await act(async () => {
-        finishInstall(installedPayload);
-        await pendingInstall;
-      });
-
-      await waitFor(() => {
-        expect(screen.getByRole("button", { name: "Install find-skills" })).toBeEnabled();
-      });
-      await selectView("Installed");
-      expect(screen.getByText("react-testing")).toBeInTheDocument();
     }
   }, 25_000);
 });

@@ -1,0 +1,7 @@
+{
+  "ollamaUrl": "http://localhost:11434",
+  "model": "qwen3:8b",
+  "contextWindowTokens": 32768,
+  "skillhubUrl": "",
+  "allowedNetworks": []
+}

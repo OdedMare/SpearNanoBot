@@ -6,7 +6,6 @@ import pytest
 from nanobot.llm_usage import LLMCallRecord, get_llm_usage_store
 from nanobot.pairing import store as pairing_store
 from nanobot.session.manager import SessionManager
-from nanobot.webui import star_prompt
 
 
 @pytest.mark.parametrize("_iteration", range(2))
@@ -26,11 +25,6 @@ def test_runtime_stores_are_isolated_between_parameter_cases(
         source="user", stream=False, finish_reason="stop",
     ))
     assert usage.usage_payload()["requests_30d"] == 1
-
-    state_path = star_prompt.get_webui_dir() / "star-prompt.json"
-    assert not state_path.exists()
-    star_prompt.update_star_prompt("completed", turn_id="fixture-isolation")
-    assert state_path.exists()
 
     assert not pairing_store.is_approved("test", "isolated-user")
     code = pairing_store.generate_code("test", "isolated-user")

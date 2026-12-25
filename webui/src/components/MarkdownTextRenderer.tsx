@@ -48,9 +48,7 @@ import {
   isLikelyFilePath,
   splitFilePath,
 } from "@/components/FileReferenceChip";
-import { useLogoFallback } from "@/hooks/useLogoFallback";
 import { inferMediaKind } from "@/lib/media";
-import { browserSafeFaviconUrls } from "@/lib/provider-brand";
 import { remarkCjkAutolinks } from "@/lib/remark-cjk-autolinks";
 import { remarkTexMath } from "@/lib/remark-tex-math";
 import {
@@ -535,7 +533,6 @@ function remarkInlineLinkPreviews() {
 
 function InlineLinkPreviewRow({ link }: { link: InlineLinkPreview }) {
   const { t } = useTranslation();
-  const { favicon, faviconLoaded, onFaviconError, onFaviconLoad } = useFaviconFallback(link.host);
   const label = link.prefix
     ? `${link.prefix} - ${link.title}`
     : link.title;
@@ -558,42 +555,13 @@ function InlineLinkPreviewRow({ link }: { link: InlineLinkPreview }) {
         )}
         aria-hidden
       >
-        {favicon ? (
-          <img
-            src={favicon}
-            alt=""
-            className={cn(
-              "h-3 w-3 rounded-mark object-contain transition-opacity duration-150",
-              faviconLoaded ? "opacity-100" : "opacity-0",
-            )}
-            decoding="async"
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            draggable={false}
-            onLoad={onFaviconLoad}
-            onError={onFaviconError}
-          />
-        ) : (
-          <Globe2 className="h-3 w-3" />
-        )}
+        <Globe2 className="h-3 w-3" />
       </span>
       <span className="min-w-0 [overflow-wrap:anywhere] leading-normal sm:truncate">
         {label}
       </span>
     </WebLink>
   );
-}
-
-function useFaviconFallback(host: string) {
-  const faviconCandidates = useMemo(() => browserSafeFaviconUrls(host), [host]);
-  const { logoUrl, logoLoaded, onLogoError, onLogoLoad } = useLogoFallback(faviconCandidates);
-
-  return {
-    favicon: logoUrl ?? null,
-    faviconLoaded: logoLoaded,
-    onFaviconError: onLogoError,
-    onFaviconLoad: onLogoLoad,
-  };
 }
 
 function codeFenceFromPreChild(value: ReactNode): { code: string; language?: string; closed: boolean } | null {

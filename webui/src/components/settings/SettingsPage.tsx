@@ -13,12 +13,10 @@ import type { EditCompletion } from "@/components/settings/shared/useEditComplet
 import { SharedProxySetupDialog } from "@/components/settings/shared/SharedProxySetupDialog";
 import { SettingsSectionSkeleton } from "@/components/settings/shared/SettingsSectionSkeleton";
 
+import { SkillHubPanel } from "@/components/settings/SkillHubPanel";
 import { SkillsCatalogPage, useSkillsCatalogSearch } from "@/components/settings/SkillsCatalogSettings";
 import { CatalogSearch, CatalogSectionTransitionContext } from "@/components/settings/shared/CatalogToolbar";
-import { ImageGenerationSettings, imageGenerationNumbersValid } from "@/components/settings/capabilities/ImageGenerationSettings";
 import { AdvancedSettings } from "@/components/settings/capabilities/SecuritySettings";
-import { TranscriptionSettings, transcriptionNumbersValid } from "@/components/settings/capabilities/TranscriptionSettings";
-import { WebSettings, webSearchNumbersValid } from "@/components/settings/capabilities/WebSettings";
 import {
   ModelPresetDeleteDialog,
   ModelsSettings,
@@ -155,9 +153,7 @@ export function SettingsPage({
     closeProviderOAuthFlow,
     discardAutoDrafts,
     error,
-    featureCatalog,
     hostEngineApplying,
-    imageGenerationDirty,
     loadError,
     loading,
     localPrefs,
@@ -171,11 +167,10 @@ export function SettingsPage({
     settings,
     t,
     token,
-    transcriptionDirty,
   } = controller;
   const deletion = useAutomationDeletion();
   const appsSearch = useSettledSearch(systemState.appsQuery);
-  const installedSearch = useSettledSearch(skillsSearch.view === "installed" ? skillsSearch.search.value : "");
+  const installedSearch = useSettledSearch(skillsSearch.search.value);
   const catalogSearchRef = useRef<HTMLInputElement>(null);
   const { providerOAuthFlow } = modelState;
   const configureProxy = settings?.runtime_config && !String(settings.runtime_config["network.proxy"] ?? "").trim()
@@ -317,7 +312,6 @@ export function SettingsPage({
       if (frameId !== null) window.cancelAnimationFrame(frameId);
     };
   }, [searchReveal]);
-  const configureCapabilityProviders = () => selectSectionNow("models");
   const requestExit = useCallback<SettingsExitGuard>((leave, { promptRestart = true } = {}) => {
     const finish = () => {
       if (promptRestart && hasManualDrafts.current()) setPendingExit({ kind: "manual", leave });
@@ -361,13 +355,13 @@ export function SettingsPage({
     </RuntimeConfigSettings>
   );
 
-  const renderSettingsSection = (section: SettingsSectionKey, embedded = false): ReactNode => {
+  const renderSettingsSection = (section: SettingsSectionKey): ReactNode => {
     if (!settings) return null;
     switch (section) {
       case "capabilities": {
         const state = controller.runtimeConfigState;
         const pending = activeSection === "capabilities"
-          ? ["image", "browser", "voice"].some(sectionPending)
+          ? sectionPending("runtime")
           : sectionPending(activeSection);
         const toggleRuntime = (path: string, enabled: boolean) => {
           const field = RUNTIME_CONFIG_FIELDS.find((item) => item.path === path);
@@ -380,40 +374,6 @@ export function SettingsPage({
               {pending ? <RestartRequiredNotice message={t("settings.status.savedRestartApply")}
                 onRestart={restartViaSettingsSurface} isRestarting={restartInProgress} /> : null}
             </div>
-            <SettingsFeature targetId="capabilities:image"
-              openSignal={searchReveal?.featureDialog === "image" ? searchReveal.nonce : undefined}
-              onClose={() => { void controller.imageEdits.commit(); }} title={t("settings.rows.imageGeneration")} enabled={capabilityState.imageGenerationForm.enabled}
-              error={capabilityState.imageGenerationForm.enabled && !settings.image_generation.providers.find((provider) => provider.name === capabilityState.imageGenerationForm.provider)?.configured
-                ? t("settings.image.missingCredential")
-                : !imageGenerationNumbersValid(capabilityState.imageGenerationForm)
-                  ? t("settings.runtimeConfig.numberError")
-                  : capabilityState.capabilityErrors.image}
-              disabled={restartInProgress || capabilityState.imageGenerationSaving} initialOpen={activeSection === "image"}
-              onChange={(enabled) => capabilityState.setImageGenerationForm((prev) => ({ ...prev, enabled }))}>
-              {renderSection("image", true)}
-            </SettingsFeature>
-            <SettingsFeature targetId="capabilities:voice"
-              openSignal={searchReveal?.featureDialog === "voice" ? searchReveal.nonce : undefined}
-              onClose={() => { void controller.transcriptionEdits.commit(); }} title={t("settings.rows.transcription")} enabled={capabilityState.transcriptionForm.enabled}
-              error={!transcriptionNumbersValid(capabilityState.transcriptionForm)
-                ? t("settings.runtimeConfig.numberError")
-                : capabilityState.capabilityErrors.voice}
-              disabled={restartInProgress || capabilityState.transcriptionSaving} initialOpen={activeSection === "voice"}
-              onChange={(enabled) => capabilityState.setTranscriptionForm((prev) => ({ ...prev, enabled }))}>
-              {renderSection("voice", true)}
-            </SettingsFeature>
-            <SettingsFeature targetId="runtime-tools.web.enable"
-              openSignal={searchReveal?.featureDialog === "browser" ? searchReveal.nonce : undefined}
-              onClose={() => { void controller.webEdits.commit(); }} title={t("settings.runtimeConfig.groups.web.title")}
-              enabled={settings.runtime_config ? state.value("tools.web.enable") === true : settings.web.enable}
-              disabled={restartInProgress || state.saving === "web" || !settings.runtime_config}
-              initialOpen={activeSection === "browser"}
-              error={!webSearchNumbersValid(settings, capabilityState.webSearchForm)
-                ? t("settings.runtimeConfig.numberError")
-                : state.errors.web || capabilityState.capabilityErrors.web}
-              onChange={(enabled) => toggleRuntime("tools.web.enable", enabled)}>
-              {renderSection("browser", true)}
-            </SettingsFeature>
             <SettingsFeature targetId="runtime-agents.defaults.dream.enabled"
               title={t("settings.runtimeConfig.fields.agents_defaults_dream_enabled.label")}
               enabled={state.value("agents.defaults.dream.enabled") === true}
@@ -545,91 +505,6 @@ export function SettingsPage({
             /> : null}
           </div>
         );
-      case "image":
-        return (
-          <div className="settings-stack">
-            <ImageGenerationSettings
-              editCompletion={controller.imageEdits}
-              advancedOpenSignal={searchReveal?.featureDialog === "image" && searchReveal.openAdvanced ? searchReveal.nonce : undefined}
-              error={capabilityState.capabilityErrors.image}
-              embedded={embedded}
-              token={token}
-              settings={settings}
-              form={capabilityState.imageGenerationForm}
-              dirty={imageGenerationDirty}
-              saving={capabilityState.imageGenerationSaving}
-              onChangeForm={capabilityState.setImageGenerationForm}
-              onSave={capabilityActions.saveImageGenerationSettings}
-              onSaveRequestSettings={capabilityActions.saveImageRequestSettings}
-              onOpenProviders={configureCapabilityProviders}
-              showBrandLogos={localPrefs.brandLogos}
-              onRestart={restartViaSettingsSurface}
-              isRestarting={restartInProgress}
-              requiresRestartPending={sectionPending("image")}
-            >
-              {capabilityState.imageGenerationForm.enabled ? runtimeConfiguration("image") : null}
-            </ImageGenerationSettings>
-          </div>
-        );
-      case "voice":
-        return (
-          <TranscriptionSettings
-            editCompletion={controller.transcriptionEdits}
-            advancedOpenSignal={searchReveal?.featureDialog === "voice" && searchReveal.openAdvanced ? searchReveal.nonce : undefined}
-            error={capabilityState.capabilityErrors.voice}
-            embedded={embedded}
-            settings={settings}
-            form={capabilityState.transcriptionForm}
-            dirty={transcriptionDirty}
-            saving={capabilityState.transcriptionSaving}
-            onChangeForm={capabilityState.setTranscriptionForm}
-            onSave={capabilityActions.saveTranscriptionSettings}
-            onOpenProviders={configureCapabilityProviders}
-            showBrandLogos={localPrefs.brandLogos}
-            onRestart={restartViaSettingsSurface}
-            isRestarting={restartInProgress}
-            requiresRestartPending={sectionPending("voice")}
-          />
-        );
-      case "browser":
-        return (
-          <div className="settings-stack">
-            {!embedded ? runtimeConfiguration("browser") : null}
-            <WebSettings
-              editCompletion={controller.webEdits}
-              advancedOpenSignal={searchReveal?.featureDialog === "browser" && searchReveal.openAdvanced ? searchReveal.nonce : undefined}
-              error={capabilityState.capabilityErrors.web || controller.runtimeConfigState.errors.web}
-              embedded={embedded}
-              enabled={settings.runtime_config
-                ? controller.runtimeConfigState.value("tools.web.enable") !== false
-                : settings.web.enable}
-              settings={settings}
-              form={capabilityState.webSearchForm}
-              keyVisible={capabilityState.webSearchKeyVisible}
-              keyEditing={capabilityState.webSearchKeyEditing}
-              saving={capabilityState.webSearchSaving}
-              onChangeForm={capabilityState.setWebSearchForm}
-              onChangeProvider={capabilityActions.handleWebSearchProviderChange}
-              onToggleKey={() => capabilityState.setWebSearchKeyVisible((visible) => !visible)}
-              onToggleKeyEditing={() => {
-                capabilityState.setWebSearchKeyEditing((editing) => !editing);
-                capabilityState.setWebSearchKeyVisible(false);
-                capabilityState.setWebSearchForm((prev) => ({ ...prev, apiKey: "" }));
-              }}
-              onReset={capabilityActions.resetWebSearchDraft}
-              onSave={capabilityActions.saveWebSearch}
-              showBrandLogos={localPrefs.brandLogos}
-              onRestart={restartViaSettingsSurface}
-              isRestarting={restartInProgress}
-              requiresRestartPending={sectionPending("browser")}
-              olostepFeature={featureCatalog.find((feature) => feature.name === "olostep")}
-              olostepInstalling={systemState.nanobotFeatureAction === "enable:olostep"}
-              capabilityError={systemState.nanobotFeaturesError}
-            >
-              {settings.runtime_config ? runtimeConfiguration("network") : null}
-            </WebSettings>
-          </div>
-        );
       case "runtime":
         return (
           <div className="settings-stack">
@@ -642,16 +517,10 @@ export function SettingsPage({
             {runtimeConfiguration("runtime")}
             <RuntimeSettings
               form={modelState.form}
-              runtimeConfig={controller.runtimeConfigState}
               settings={settings}
               onRestart={showSidebar ? undefined : restartViaSettingsSurface}
               isRestarting={restartInProgress}
               requiresRestartPending={sectionPending("runtime")}
-              langfuseFeature={featureCatalog.find((feature) => feature.name === "langfuse")}
-              capabilitiesLoading={systemState.nanobotFeaturesLoading}
-              capabilityAction={systemState.nanobotFeatureAction}
-              capabilityError={systemState.nanobotFeaturesError}
-              onInstallCapability={(name) => void systemActions.installCapabilities([name])}
             />
           </div>
         );
@@ -664,7 +533,7 @@ export function SettingsPage({
     }
   };
 
-  const renderSection = (section: SettingsSectionKey, embedded = false): ReactNode => {
+  const renderSection = (section: SettingsSectionKey): ReactNode => {
     switch (section) {
       case "appearance":
         return <AppearanceSettings themePreference={themePreference} onChangeTheme={onChangeTheme}
@@ -765,18 +634,21 @@ export function SettingsPage({
           </div>
         );
       case "skills":
-        return <SkillsCatalogPage skills={skills} loading={skillsLoading} error={skillsError}
-          searchPending={skillsSearch.view === "installed" ? installedSearch.pending : false}
-          searchState={skillsSearch.view === "installed" ? { ...skillsSearch, search: { ...skillsSearch.search, value: installedSearch.query } } : skillsSearch} />;
+        return <>
+          <SkillHubPanel />
+          <SkillsCatalogPage skills={skills} loading={skillsLoading} error={skillsError}
+            searchPending={installedSearch.pending}
+            searchState={{ ...skillsSearch, search: { ...skillsSearch.search, value: installedSearch.query } }} />
+        </>;
       default:
-        return renderSettingsSection(section, embedded);
+        return renderSettingsSection(section);
     }
   };
   const appsSection = isAppsSection(activeSection);
   const breadcrumbPage = !showSidebar && (appsSection || activeSection === "automations");
   const catalogSearch = activeSection === "skills" ? {
       ...skillsSearch.search,
-      ...(skillsSearch.view === "installed" ? installedSearch.inputProps : {}),
+      ...installedSearch.inputProps,
       onClear: () => { skillsSearch.clear(); catalogSearchRef.current?.focus(); },
     }
     : activeSection === "apps" ? {

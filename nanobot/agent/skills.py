@@ -229,7 +229,11 @@ class SkillsLoader:
         sections: list[str] = []
         for source in self._sources():
             root = source.root
-            entries = [entry for entry in all_skills if entry["source"] == source.key]
+            entries = [
+                entry for entry in all_skills
+                if entry["source"] == source.key
+                and (self.get_skill_metadata(entry["name"]) or {}).get("disable-model-invocation") is not True
+            ]
             if not entries:
                 continue
 

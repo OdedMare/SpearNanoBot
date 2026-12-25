@@ -97,13 +97,11 @@ describe("SettingsView Apps catalog", () => {
       expect(screen.getByRole("heading", { name: "Figma local" })).toBeInTheDocument();
       expect(screen.getByRole("heading", { name: "Figma connected" })).toBeInTheDocument();
       expect(screen.queryByRole("heading", { name: "Figma CLI" })).not.toBeInTheDocument();
-      await selectToolType("CLI Apps");
+      await selectToolType("All");
       expect(screen.getByRole("heading", { name: "Figma pending" })).toBeInTheDocument();
-      expect(screen.queryByRole("heading", { name: "Figma local" })).not.toBeInTheDocument();
       expect(screen.queryByRole("heading", { name: "Photoshop CLI" })).not.toBeInTheDocument();
       fireEvent.change(screen.getByPlaceholderText("Search tools"), { target: { value: "" } });
       expect(screen.getByRole("heading", { name: "Photoshop CLI" })).toBeInTheDocument();
-      expect(screen.queryByRole("heading", { name: "Figma local" })).not.toBeInTheDocument();
       resetSubScenario();
     }
 

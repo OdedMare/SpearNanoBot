@@ -118,6 +118,13 @@ from nanobot.webui.sidebar_state import (
     WebUISidebarState,
     ensure_webui_archives_imported,
 )
+from nanobot.webui.skillhub import (
+    SkillHubError,
+    browse_hub_skills,
+    hub_settings_payload,
+    install_hub_skill,
+    update_hub_settings,
+)
 from nanobot.webui.skills_api import (
     SkillManagementError,
     delete_webui_skill,
@@ -125,14 +132,6 @@ from nanobot.webui.skills_api import (
     webui_skill_detail_payload,
     webui_skills_payload,
 )
-from nanobot.webui.skills_marketplace import (
-    SkillsMarketplaceError,
-    install_marketplace_skill,
-    marketplace_skill_trends,
-    search_marketplace_skills,
-    trending_marketplace_skills,
-)
-from nanobot.webui.star_prompt import update_star_prompt
 from nanobot.webui.title_context import WEBUI_TITLE_MAX_CHARS, normalize_webui_title
 from nanobot.webui.transcript import (
     TranscriptReplayStats,
@@ -169,7 +168,6 @@ _AUTOMATION_MUTATION_ACTIONS = frozenset({
     "enable", "disable", "delete", "run", "update", "change_chat",
 })
 _RECOVERY_MUTATION_ACTIONS = frozenset({"continue", "dismiss"})
-_STAR_PROMPT_MUTATION_ACTIONS: frozenset[Literal["claim", "dismiss"]] = frozenset({"claim", "dismiss"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -414,11 +412,11 @@ class GatewayHTTPHandler:
             disabled_skills if disabled_skills is not None else set()
         )
         self.skill_state_action = skill_state_action
+        self._skill_install_lock = asyncio.Lock()
         self.recovery_action = recovery_action
         self.request_gateway_stop = request_gateway_stop
         self.discard_session = discard_session
         self.subagent_service = subagent_service
-        self._skill_install_lock = asyncio.Lock()
         self.automation_routes = automation_routes
         self._log = log
         self._runtime_surface = runtime_surface
@@ -508,8 +506,6 @@ class GatewayHTTPHandler:
                     return await self.automation_routes.mutate(params, operation.replace("_", "-"))
                 if kind == "recovery" and operation in _RECOVERY_MUTATION_ACTIONS:
                     return await self._mutate_recovery(operation, payload)
-                if kind == "star_prompt" and operation in _STAR_PROMPT_MUTATION_ACTIONS:
-                    return await self._mutate_star_prompt(operation)
         except RuntimeMaintenanceError:
             return MutationResult.failure(503, "Gateway update is being verified. Retry shortly.")
         return MutationResult.failure(404, "unknown WebUI mutation action")
@@ -1633,12 +1629,8 @@ class GatewayHTTPHandler:
             return await self._handle_workspace_directories(request)
         if got == "/api/workspaces":
             return await asyncio.to_thread(self._handle_workspaces, request)
-        if got == "/api/webui/skills/search":
-            return await self._handle_webui_skills_search(request)
-        if got == "/api/webui/skills/trending":
-            return await self._handle_webui_skills_trending(request)
-        if got == "/api/webui/skills/trends":
-            return await self._handle_webui_skill_trends(request)
+        if got == "/api/webui/skillhub":
+            return await self._handle_skillhub(request)
         if got == "/api/webui/skills":
             return await self._handle_webui_skills(request)
         m = _SKILL_DETAIL_RE.match(got)
@@ -1718,85 +1710,54 @@ class GatewayHTTPHandler:
             accept_encoding=_combined_list_header(request.headers, "Accept-Encoding"),
         )
 
-    async def _handle_webui_skills_search(self, request: WsRequest) -> Response:
+    async def _handle_skillhub(self, request: WsRequest) -> Response:
+        """Return the hub settings, plus its skills once an address is configured."""
         if not self.check_api_token(request):
             return _http_error(401, "Unauthorized")
-        params = _parse_query(request.path)
-        query = _query_first(params, "q") or ""
-        provider = _query_first(params, "provider") or "all"
-        try:
-            payload = await search_marketplace_skills(
-                query,
-                self.skills_workspace_path,
-                provider=provider,
-            )
-        except SkillsMarketplaceError as exc:
-            return _http_error(exc.status, exc.message)
-        except Exception:
-            self._log.exception("skills marketplace search failed")
-            return _http_error(500, "skills marketplace search failed")
+        query = _query_first(_parse_query(request.path), "q") or ""
+        config_path = self.settings.config.path
+        payload = await asyncio.to_thread(hub_settings_payload, config_path)
+        if payload["url"]:
+            try:
+                payload |= await browse_hub_skills(query, self.skills_workspace_path, config_path)
+            except SkillHubError as exc:
+                payload["error"] = exc.message
         return _http_json_response(payload)
 
-    async def _handle_webui_skills_trending(self, request: WsRequest) -> Response:
-        if not self.check_api_token(request):
-            return _http_error(401, "Unauthorized")
-        provider = _query_first(_parse_query(request.path), "provider") or "all"
+    async def _handle_skillhub_configure(
+        self, connection: Any, headers: Any, params: MutationParams,
+    ) -> MutationResult:
+        if not await asyncio.to_thread(self._allow_webui_package_install, connection, headers):
+            return MutationResult.failure(403, "remote SkillHub setup is disabled")
+        url, token = params.values.get("url"), params.values.get("token")
+        if not isinstance(url, str) or not (token is None or isinstance(token, str)):
+            return MutationResult.failure(400, "invalid SkillHub settings")
         try:
-            payload = await trending_marketplace_skills(
-                self.skills_workspace_path,
-                provider=provider,
-            )
-        except SkillsMarketplaceError as exc:
-            return _http_error(exc.status, exc.message)
-        except Exception:
-            self._log.exception("skills marketplace trending lookup failed")
-            return _http_error(500, "skills marketplace trending lookup failed")
-        return _http_json_response(payload)
+            return MutationResult.success(await asyncio.to_thread(
+                self.settings.config.run_serialized,
+                lambda config_path: update_hub_settings(config_path, url=url, token=token),
+            ))
+        except SkillHubError as exc:
+            return MutationResult.failure(exc.status, exc.message)
 
-    async def _handle_webui_skill_trends(self, request: WsRequest) -> Response:
-        if not self.check_api_token(request):
-            return _http_error(401, "Unauthorized")
-        skill_ids = _parse_query(request.path).get("id", [])
-        try:
-            payload = await marketplace_skill_trends(skill_ids)
-        except Exception:
-            self._log.exception("skills.sh trend history lookup failed")
-            return _http_error(500, "skills.sh trend history lookup failed")
-        return _http_json_response(payload)
-
-    async def _handle_webui_skill_install(
-        self,
-        connection: Any,
-        headers: Any,
-        params: MutationParams,
+    async def _handle_skillhub_install(
+        self, connection: Any, headers: Any, params: MutationParams,
     ) -> MutationResult:
         if not await asyncio.to_thread(self._allow_webui_package_install, connection, headers):
             return MutationResult.failure(403, "remote skill installation is disabled")
         if self._skill_install_lock.locked():
             return MutationResult.failure(409, "another skill installation is already in progress")
-
-        provider = _mutation_text(params, "provider") or "skills_sh"
-        source = _mutation_text(params, "source") or ""
-        skill_id = _mutation_text(params, "skill") or ""
-        version = _mutation_text(params, "version") or ""
         async with self._skill_install_lock:
             try:
-                action = await install_marketplace_skill(
-                    source,
-                    skill_id,
-                    self.skills_workspace_path,
-                    provider=provider,
-                    version=version,
+                action = await install_hub_skill(
+                    _mutation_text(params, "skill") or "", self.skills_workspace_path, self.settings.config.path,
                 )
-            except SkillsMarketplaceError as exc:
+            except SkillHubError as exc:
                 return MutationResult.failure(exc.status, exc.message)
             except Exception:
                 self._log.exception("skill installation failed")
                 return MutationResult.failure(500, "skill installation failed")
-        return MutationResult.success({
-            **(await self._load_webui_skills()),
-            "last_action": action,
-        })
+        return MutationResult.success({**(await self._load_webui_skills()), "last_action": action})
 
     def _allow_webui_package_install(self, connection: Any, headers: Any) -> bool:
         if _is_local_browser_request(connection, headers):
@@ -1917,15 +1878,6 @@ class GatewayHTTPHandler:
             return MutationResult.failure(500, "failed to write sidebar state")
         return MutationResult.success(state)
 
-
-    async def _mutate_star_prompt(self, action: Literal["claim", "dismiss"]) -> MutationResult:
-        try:
-            show = await asyncio.to_thread(update_star_prompt, action)
-        except (OSError, ValueError, TimeoutError):
-            self._log.exception("failed to persist star invitation state")
-            return MutationResult.failure(500, "failed to save reminder preference")
-        return MutationResult.success({"show": show})
-
     def _serve_static(
         self,
         request_path: str,
@@ -2011,9 +1963,13 @@ class GatewayHTTPHandler:
             "/api/webui/subagents/cancel",
             lambda self, _conn, _hdrs, payload, _params: self._handle_subagent_cancel(payload),
         ),
-        "skill.install": _WebUIDirectMutation(
-            "/api/webui/skills/install",
-            lambda self, conn, hdrs, _payload, params: self._handle_webui_skill_install(conn, hdrs, params),
+        "skillhub.configure": _WebUIDirectMutation(
+            "/api/webui/skillhub/configure",
+            lambda self, conn, hdrs, _payload, params: self._handle_skillhub_configure(conn, hdrs, params),
+        ),
+        "skillhub.install": _WebUIDirectMutation(
+            "/api/webui/skillhub/install",
+            lambda self, conn, hdrs, _payload, params: self._handle_skillhub_install(conn, hdrs, params),
         ),
         "skill.update": _WebUIDirectMutation(
             "/api/webui/skills/update",
@@ -2043,7 +1999,6 @@ class GatewayHTTPHandler:
     _STATIC_MUTATION_PATHS: ClassVar[frozenset[str]] = frozenset({
         *(f"/api/webui/automations/{op.replace('_', '-')}" for op in _AUTOMATION_MUTATION_ACTIONS),
         *(f"/api/webui/recovery/{op}" for op in _RECOVERY_MUTATION_ACTIONS),
-        *(f"/api/webui/star-prompt/{op}" for op in _STAR_PROMPT_MUTATION_ACTIONS),
         *(route.http_path for route in _DIRECT_MUTATIONS.values() if route.http_path is not None),
     })
 

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { createPortal } from "react-dom";
 import { WorkspaceTopBar } from "@/components/session/WorkspaceTopBar";
 import { workspaceTopBarProps } from "@/tests/fixtures/workspace-top-bar";
@@ -10,28 +9,15 @@ import type { ChatSummary, UIMessage } from "@/lib/types";
 import { ThreadComposer } from "@/components/thread/ThreadComposer";
 import { ThemeProvider, useTheme } from "@/hooks/useTheme";
 import { ThemeToggleIcon } from "@/components/icons/ThemeToggleIcon";
-import { StarPromptView } from "@/components/StarPromptView";
 import { Button } from "@/components/ui/button";
 
 export function ThemeToggleFixture() {
   const { theme, toggle } = useTheme();
   return (
     <ThemeProvider theme={theme}>
-      {new URLSearchParams(location.search).has("star")
-        ? <ThemeInvitationFixture toggle={toggle} />
-        : <ThemeChatFixture theme={theme} toggle={toggle} />}
+      <ThemeChatFixture theme={theme} toggle={toggle} />
     </ThemeProvider>
   );
-}
-
-function ThemeInvitationFixture({ toggle }: { toggle: () => void }) {
-  const [open, setOpen] = useState(false);
-  return <main className="flex h-full flex-col items-center justify-center gap-4 bg-background">
-    <Button onClick={toggle}>Toggle theme</Button>
-    <Button onClick={() => setOpen(true)}>Open invitation</Button>
-    <StarPromptView open={open} saving={false} error={false} onOpenChange={setOpen}
-      onDismissForever={() => setOpen(false)} onStar={() => {}} />
-  </main>;
 }
 
 const sessions: ChatSummary[] = ["Theme chat", "Another chat"].map((title, index) => ({

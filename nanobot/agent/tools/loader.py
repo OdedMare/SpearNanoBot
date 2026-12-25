@@ -20,6 +20,9 @@ _SKIP_MODULES = frozenset({
     "file_state", "sandbox", "mcp", "mcp_oauth", "mcp_oauth_contract", "__init__", "runtime_control",
 })
 
+# These tools need the public internet, so the air-gapped build never loads them.
+_ONLINE_MODULES = frozenset({"web", "image_generation", "cli_apps"})
+
 
 class ToolLoader:
     def __init__(self, package: Any = None, *, test_classes: list[type[Tool]] | None = None):
@@ -39,7 +42,7 @@ class ToolLoader:
         seen: set[int] = set()
         results: list[type[Tool]] = []
         for _importer, module_name, _ispkg in pkgutil.iter_modules(self._package.__path__):
-            if module_name.startswith("_") or module_name in _SKIP_MODULES:
+            if module_name.startswith("_") or module_name in _SKIP_MODULES | _ONLINE_MODULES:
                 continue
             try:
                 module = importlib.import_module(f".{module_name}", self._package.__name__)

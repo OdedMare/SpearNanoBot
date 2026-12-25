@@ -142,8 +142,7 @@ describe("remote instance UX", () => {
       expect(within(dialog).getByText("1.0.0"), status).toBeVisible();
       expect(within(dialog).getByText("2.0.0"), status).toBeVisible();
       expect(within(dialog).getByRole("status"), status).toHaveTextContent(i18n.t(`remote.compatibility.${status}`));
-      if (status === "compatible") expect(within(dialog).queryByRole("link"), status).not.toBeInTheDocument();
-      else expect(within(dialog).getByRole("link", { name: "Update guide" }), status).toHaveAttribute("rel", "noopener noreferrer");
+      expect(within(dialog).queryByRole("link"), status).not.toBeInTheDocument();
       expect(mocks.request, status).not.toHaveBeenCalled();
     }
 

@@ -82,7 +82,7 @@ import { LocalToastViewport, ToastProvider, useToast } from "@/components/ui/toa
 import { SettingsTextEditor } from "@/components/settings/shared/SettingsTextEditor";
 import { useLogoFallback } from "@/hooks/useLogoFallback";
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
-import { isGenericRepositoryLogoUrl, logoFallbackUrls } from "@/lib/provider-brand";
+import { logoFallbackUrls } from "@/lib/provider-brand";
 import type {
   CliAppInfo,
   CliAppsPayload,
@@ -267,7 +267,6 @@ export function AppsCatalogSettings({
   }, [cliFocusName]);
   const kindOptions = [
     { value: "all", label: t("settings.apps.allTypes") },
-    { value: "cli", label: tx("settings.apps.filterCli", "CLI Apps") },
     { value: "plugins", label: tx("settings.apps.filterPlugins", "Plugins") },
     { value: "mcp", label: tx("settings.apps.filterMcp", "MCP") },
   ] as const;
@@ -1736,7 +1735,7 @@ function CliAppReadyPanel({
 
 function CliAppLogo({ app, showBrandLogos, defer }: { app: CliAppInfo; showBrandLogos: boolean; defer?: boolean }) {
   const logoUrls = useMemo(
-    () => (isGenericRepositoryLogoUrl(app.logo_url) ? [] : logoFallbackUrls(app.logo_url)),
+    () => logoFallbackUrls(app.logo_url),
     [app.logo_url],
   );
   const { logoUrl, logoLoaded, onLogoError, onLogoLoad } = useLogoFallback(logoUrls);

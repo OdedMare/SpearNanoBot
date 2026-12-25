@@ -112,15 +112,6 @@ def _dispatch() -> None:
 
         print(f"{__logo__} nanobot v{__version__}")
         return
-    if not shell_completion and raw_args[:1] == ["update"]:
-        import typer
-
-        from nanobot.cli.update import update
-
-        update_app = typer.Typer(add_completion=False)
-        update_app.command()(update)
-        typer.main.get_command(update_app).main(args=raw_args[1:], prog_name="nanobot update")
-        return
     if not shell_completion and not raw_args:
         from nanobot.cli.desktop_target import dispatch_bare_desktop_target
 

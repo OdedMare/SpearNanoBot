@@ -115,19 +115,6 @@ async def test_privileged_system_mutations_enforce_websocket_permission_and_seri
         assert (await first).status_code == 200
         assert (await _mutate(router, _mutation_request(sandbox_path, {}))).status_code == 200
 
-    update_dir = tmp_path / "update"
-    update_dir.mkdir()
-    router = _router(config_path=update_dir / "config.json")
-    update_path = "/api/settings/nanobot-update/job/prepare"
-    request = SimpleNamespace(path=update_path, headers=Headers())
-    assert (await router.dispatch(None, request, update_path)).status_code == 405
-    assert (await _mutate(router, _mutation_request(update_path, {}))).status_code == 403
-    with monkeypatch.context() as mp:
-        mp.setattr(router._system, "allow_feature_package_install", lambda _: True)
-        assert (await _mutate(router, _mutation_request(update_path, {"id": "invalid"}))).status_code == 400
-        router._runtime_surface = "native"
-        assert (await _mutate(router, _mutation_request(update_path, {}))).status_code == 409
-
     mutation_path = "/api/settings/provider/update"
     get_request = SimpleNamespace(
         path=f"{mutation_path}?provider=openrouter&api_key=must-not-run",
@@ -927,171 +914,6 @@ async def test_config_and_provider_mutations_refresh_live_runtime_and_guard_sche
 
 
 @pytest.mark.asyncio
-async def test_version_check_route_contract_auth_channel_status_and_owner(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from nanobot.webui import settings_system
-
-    stable_cases = (
-        (None, {"updateAvailable": None}),
-        (
-            {
-                "currentVersion": "1.2.0",
-                "latestVersion": "1.3.0",
-                "pypiUrl": "https://pypi.org/project/nanobot-ai/",
-            },
-            {
-                "updateAvailable": {
-                    "currentVersion": "1.2.0",
-                    "latestVersion": "1.3.0",
-                    "pypiUrl": "https://pypi.org/project/nanobot-ai/",
-                }
-            },
-        ),
-    )
-    for update_info, expected in stable_cases:
-        with monkeypatch.context() as mp:
-            mp.setattr(
-                "nanobot.webui.settings_routes.check_for_update",
-                AsyncMock(return_value={"updateAvailable": update_info, "releaseStatus": {"state": "available" if update_info else "current"}}),
-            )
-            request = SimpleNamespace(path="/api/settings/version-check", headers=Headers())
-            response = await _router().dispatch(None, request, request.path)
-            assert response is not None and response.status_code == 200
-            assert json.loads(response.body) == expected
-
-    with monkeypatch.context() as mp:
-        check = AsyncMock(side_effect=RuntimeError("upstream secret body"))
-        mp.setattr("nanobot.webui.settings_routes.check_for_update", check)
-        request = SimpleNamespace(path="/api/settings/version-check", headers=Headers())
-        unauthorized = await _router(authorized=False).dispatch(None, request, request.path)
-        assert unauthorized is not None and unauthorized.status_code == 401
-        check.assert_not_called()
-
-        failed = await _router().dispatch(None, request, request.path)
-        assert failed is not None and failed.status_code == 500
-        assert json.loads(failed.body) == {"error": "version check failed"}
-        assert "upstream secret body" not in failed.body.decode()
-        check.assert_awaited_once_with()
-
-    for state in ("waiting_stable", "withdrawn", "unavailable", "publishing", "unsupported"):
-        result = {"updateAvailable": None, "releaseStatus": {
-            "channel": "stable", "revision": 2, "currentVersion": "0.3.7.dev42", "state": state,
-        }}
-        with monkeypatch.context() as mp:
-            mp.setattr("nanobot.webui.settings_routes.check_for_update", AsyncMock(return_value=result))
-            mp.setattr(
-                settings_system,
-                "inspect_update_installation",
-                MagicMock(return_value=SimpleNamespace(owner="pip", records={})),
-            )
-            request = SimpleNamespace(path="/api/settings/version-check", headers=Headers())
-            router = _router()
-            assert (await router.dispatch(None, request, request.path)).status_code == 409, state
-            request.path += "?channel_status=1"
-            response = await router.dispatch(None, request, "/api/settings/version-check")
-            assert response.status_code == 200, state
-            assert json.loads(response.body)["releaseStatus"] == result["releaseStatus"]
-            assert response.headers["Cache-Control"] == "no-store"
-
-    with monkeypatch.context() as mp:
-        result = {"updateAvailable": None, "releaseStatus": {"state": "current"}}
-        mp.setattr("nanobot.webui.settings_routes.check_for_update", AsyncMock(return_value=result))
-        inspect_owner = MagicMock(return_value=SimpleNamespace(owner="pipx", records={}))
-        mp.setattr(settings_system, "inspect_update_installation", inspect_owner)
-        request = SimpleNamespace(path="/api/settings/version-check", headers=Headers())
-        router = _router()
-        legacy = await router.dispatch(None, request, "/api/settings/version-check")
-        assert json.loads(legacy.body) == {"updateAvailable": None}
-        inspect_owner.assert_not_called()
-        request.path += "?channel_status=1"
-        modern = await router.dispatch(None, request, "/api/settings/version-check")
-        assert json.loads(modern.body)["installation_method"] == "pipx"
-        inspect_owner.side_effect = ValueError("private receipt secret")
-        unavailable = await router.dispatch(None, request, "/api/settings/version-check")
-        body = json.loads(unavailable.body)
-        assert body["installation_method"] is None and body["releaseStatus"] == result["releaseStatus"]
-        assert "secret" not in unavailable.body.decode()
-
-
-async def test_version_check_and_mcp_requests_share_the_gateway_loop(monkeypatch, tmp_path):
-    import httpx
-    from packaging.tags import Tag
-
-    import nanobot
-    from nanobot.release_feed import PYPI_URL, ReleaseFeed
-    from nanobot.releases import release_filenames
-    from nanobot.security import network
-    from nanobot.update_channel import UpdateChannel
-    from nanobot.webui import version_check
-
-    gateway_loop = asyncio.get_running_loop()
-    entered = asyncio.Event()
-    second_queued = asyncio.Event()
-    finish = asyncio.Event()
-    requests = []
-
-    class ResolverLock(asyncio.Lock):
-        async def acquire(self):
-            if self.locked():
-                second_queued.set()
-            return await super().acquire()
-
-    def resolve(url, **_kwargs):
-        if url == f"{PYPI_URL}/json":
-            gateway_loop.call_soon_threadsafe(finish.set)
-        return True, "", ("93.184.216.34",)
-
-    async def respond(request):
-        assert asyncio.get_running_loop() is gateway_loop
-        requests.append(str(request.url))
-        if request.url.host == "mcp.example":
-            entered.set()
-            await finish.wait()
-            return httpx.Response(200, json={})
-        assert str(request.url) == f"{PYPI_URL}/json"
-        return httpx.Response(200, json={
-            "info": {"name": "nanobot-ai", "version": "0.3.5", "requires_python": ">=3.11"},
-            "urls": [{"filename": name, "size": 123, "yanked": False,
-                      "digests": {"sha256": "c" * 64},
-                      "url": f"https://files.pythonhosted.org/packages/{name}"}
-                     for name in sorted(release_filenames("0.3.5"))
-                     if name.endswith((".whl", ".tar.gz"))],
-        })
-
-    def transport():
-        return network.PinnedDNSAsyncTransport(inner=httpx.MockTransport(respond))
-
-    monkeypatch.setattr(network.PinnedDNSAsyncTransport, "_resolver_lock", ResolverLock())
-    monkeypatch.setattr(network, "resolve_url_target", resolve)
-    monkeypatch.setattr(nanobot, "__version__", "0.3.5")
-    monkeypatch.setattr(version_check, "read_update_channel", UpdateChannel)
-    monkeypatch.setattr(version_check, "installation_state_dir", lambda: tmp_path)
-    monkeypatch.setattr(version_check, "ReleaseFeed", lambda directory: ReleaseFeed(
-        directory, transport=transport(), supported_tags=[Tag("py3", "none", "win_amd64")],
-    ))
-    request = SimpleNamespace(path="/api/settings/version-check", headers=Headers())
-
-    async with httpx.AsyncClient(transport=transport(), trust_env=False) as client:
-        first = asyncio.create_task(client.get("https://mcp.example/first"))
-        await asyncio.wait_for(entered.wait(), timeout=5)
-        second = asyncio.create_task(client.get("https://mcp.example/second"))
-        try:
-            await asyncio.wait_for(second_queued.wait(), timeout=5)
-            response = await asyncio.wait_for(_router().dispatch(None, request, request.path), timeout=5)
-        finally:
-            finish.set()
-            await asyncio.gather(first, second)
-        subsequent = await client.get("https://mcp.example/subsequent")
-
-    assert response.status_code == 200
-    assert json.loads(response.body) == {"updateAvailable": None}
-    assert subsequent.status_code == 200
-    assert requests == ["https://mcp.example/first", "https://mcp.example/second",
-                        f"{PYPI_URL}/json", "https://mcp.example/subsequent"]
-
-
-@pytest.mark.asyncio
 async def test_restart_tracking_across_runtime_web_image_and_mcp_settings(tmp_path: Path) -> None:
     from nanobot.config.loader import load_config, save_config
     from nanobot.config.schema import Config
@@ -1294,7 +1116,6 @@ async def test_single_source_route_registries_and_native_json_mutations(tmp_path
         _AUTOMATION_MUTATION_ACTIONS,
         _RECOVERY_MUTATION_ACTIONS,
         _REMOTE_MUTATION_ACTIONS,
-        _STAR_PROMPT_MUTATION_ACTIONS,
         GatewayHTTPHandler,
     )
 
@@ -1332,7 +1153,6 @@ async def test_single_source_route_registries_and_native_json_mutations(tmp_path
         expected_static = {
             *(f"/api/webui/automations/{op.replace('_', '-')}" for op in _AUTOMATION_MUTATION_ACTIONS),
             *(f"/api/webui/recovery/{op}" for op in _RECOVERY_MUTATION_ACTIONS),
-            *(f"/api/webui/star-prompt/{op}" for op in _STAR_PROMPT_MUTATION_ACTIONS),
             *(r.http_path for r in GatewayHTTPHandler._DIRECT_MUTATIONS.values() if r.http_path is not None),
         }
         assert GatewayHTTPHandler._STATIC_MUTATION_PATHS == expected_static

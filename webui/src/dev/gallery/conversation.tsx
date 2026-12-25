@@ -700,7 +700,7 @@ export const conversationExamples: ComponentExample[] = [
     code: '<AgentActivityCluster messages={activityMessages} isTurnStreaming={running} outcome={stopped ? "stopped" : undefined} hasBodyBelow={false} turnLatencyMs={12400} expanded={expanded} onExpandedChange={setExpanded} />' },
   { title: "previews.search.title", files: ["thread/activity/WebSearchRun", "thread/activity/WebActivityRow"], Preview: SearchActivityPreview,
     description: "previews.search.description", options: "previews.search.options",
-    code: '<WebSearchActionRow run={searchRun} turnActive={running} />\n<WebActivityRow title={source.title} href={source.href} host={source.host} displayUrl={source.displayUrl} />' },
+    code: '<WebSearchActionRow run={searchRun} turnActive={running} />\n<WebActivityRow title={source.title} href={source.href} displayUrl={source.displayUrl} />' },
   { title: "previews.responseSources.title", files: ["ResponseSourceBadge"], Preview: ResponseSourcesPreview,
     description: "previews.responseSources.description", options: "previews.responseSources.options",
     code: '<FallbackResponseSources sources={[{ provider: "openai", model: "gpt-4.1", preset: "Daily", fallback: true }]} />' },

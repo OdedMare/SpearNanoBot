@@ -54,12 +54,6 @@ async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 }
 
-const marketplaceSkills = ["skills_sh", "skillhub"].flatMap((provider) => Array.from({ length: 5 }, (_, index) => ({
-  id: `${provider}:project-${index}`, skill_id: `project-${index}`, name: `Project Skill ${index + 1}`,
-  source: "team/project-skills", provider, installs: 200, url: "https://example.com/skill",
-  installed: false, install_supported: true, metric: "installs_total", rank: index + 1,
-})));
-
 for (const width of [390, 1440]) {
   test.describe(`${width}px`, () => {
     test.use({ viewport: { width, height: 900 }, reducedMotion: "reduce", hasTouch: width === 390 });
@@ -126,62 +120,6 @@ for (const width of [390, 1440]) {
       }
 
       const primaryLocale: Locale = width === 390 ? "zh-CN" : "en";
-
-      {
-        const mpPage = await context.newPage();
-        try {
-          await mpPage.addInitScript((language) => localStorage.setItem("nanobot.locale", language), primaryLocale);
-          let release = () => {};
-          let pending: Promise<void> | undefined;
-          await mpPage.route("**/api/webui/skills/trending?**", async (route) => {
-            await pending;
-            await route.fulfill({ json: { period: "mixed", provider: "all", install_supported: true, skills: marketplaceSkills } });
-          });
-          await mpPage.route("**/api/webui/skills/search?**", async (route) => {
-            await pending;
-            await route.fulfill({ json: { query: "project", provider: "all", install_supported: true,
-              skills: marketplaceSkills.map((skill) => ({ ...skill, rank: undefined })) } });
-          });
-          await mpPage.route("**/api/webui/skills/trends?**", (route) => route.fulfill({ json: { trends: {} } }));
-          for (const view of ["grouped", "single", "search"]) {
-            pending = new Promise<void>((resolve) => { release = resolve; });
-            const requested = mpPage.waitForRequest(view === "search" ? "**/api/webui/skills/search?**" : "**/api/webui/skills/trending?**");
-            try {
-              await mpPage.goto(fixture("marketplace"));
-              if (view === "single") {
-                await mpPage.getByRole("radio", { name: "skills.sh", exact: true }).locator("..").click();
-              }
-              if (view === "search") await mpPage.getByRole("textbox").fill("project");
-              await requested;
-              const skeletons = status(mpPage).locator(".py-3\\.5");
-              const count = view === "single" ? 5 : 10;
-              await expect(skeletons).toHaveCount(count);
-              const placeholders = [];
-              for (let index = 0; index < count; index++) {
-                const row = await box(skeletons.nth(index));
-                const text = await box(skeletons.nth(index).locator(".flex-1"));
-                placeholders.push({ row, text });
-              }
-              await noOverflow(mpPage);
-              release();
-              const loaded = mpPage.locator(".group.py-3\\.5");
-              await expect(loaded).toHaveCount(count);
-              const rows = await loaded.evaluateAll((elements) => elements.map((element) => {
-                const r = element.getBoundingClientRect();
-                const text = element.querySelector("h3")!.parentElement!.parentElement!.getBoundingClientRect();
-                return { row: { x: r.x, y: r.y, width: r.width, height: r.height }, text: { x: text.x, width: text.width } };
-              }));
-              for (let index = 0; index < count; index++) {
-                sameBox(placeholders[index].row, rows[index].row);
-                expect(placeholders[index].text.x).toBe(rows[index].text.x);
-                expect(placeholders[index].text.width).toBe(rows[index].text.width);
-              }
-            } finally { release(); pending = undefined; }
-          }
-        } finally {
-          await mpPage.close();
-        }
-      }
 
       {
         const modelPage = await context.newPage();

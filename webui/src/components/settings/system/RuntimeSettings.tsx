@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { LoadingRing } from "@/components/ui/loading-ring";
 import { RotateCcw } from "@/icons";
 import { useTranslation } from "react-i18next";
@@ -9,32 +9,20 @@ import {
   SettingsGroup,
   SettingsRow,
   SettingsSectionTitle,
-  StatusPill,
 } from "@/components/settings/shared/SettingsControls";
-import type { RuntimeConfigController } from "@/components/settings/system/RuntimeConfigSettings";
-import { LANGFUSE_TRACING_FIELD } from "@/components/settings/system/runtime-config-fields";
-import { getNanobotFeatureErrorOwner } from "@/components/settings/system/systemSettingsHelpers";
 import { Button } from "@/components/ui/button";
-import { BlurMorph } from "@/components/ui/motion-primitives";
 import { LocalToastViewport, ToastProvider, useToast } from "@/components/ui/toast";
-import { ToggleButton } from "@/components/ui/toggle-button";
 import { useToastAttempt } from "@/hooks/useToastAttempt";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { getRuntimeHost, isNativeRuntime } from "@/lib/runtime";
-import type { NanobotFeatureInfo, SettingsPayload } from "@/lib/types";
+import type { SettingsPayload } from "@/lib/types";
 
 type RuntimeSettingsProps = {
   form: AgentSettingsDraft;
-  runtimeConfig: RuntimeConfigController;
   settings: SettingsPayload;
   onRestart?: () => void;
   isRestarting?: boolean;
   requiresRestartPending: boolean;
-  langfuseFeature?: NanobotFeatureInfo;
-  capabilitiesLoading: boolean;
-  capabilityAction: string | null;
-  capabilityError: string | null;
-  onInstallCapability: (name: string) => void;
 };
 
 export function RuntimeSettings(props: RuntimeSettingsProps) {
@@ -52,16 +40,10 @@ export function RuntimeSettings(props: RuntimeSettingsProps) {
 
 function RuntimeSettingsInner({
   form,
-  runtimeConfig,
   settings,
   onRestart,
   isRestarting,
   requiresRestartPending,
-  langfuseFeature,
-  capabilitiesLoading,
-  capabilityAction,
-  capabilityError,
-  onInstallCapability,
 }: RuntimeSettingsProps) {
   const { t } = useTranslation();
   const showToast = useToast();
@@ -80,47 +62,6 @@ function RuntimeSettingsInner({
     : t("app.system.restarting");
   const [hostActionBusy, setHostActionBusy] =
     useState<"logs" | "diagnostics" | null>(null);
-  const langfuseRequestedRef = useRef(false);
-  if (capabilityAction === "enable:langfuse") {
-    langfuseRequestedRef.current = true;
-  } else if (capabilityAction) {
-    langfuseRequestedRef.current = false;
-  } else if (!capabilityError) {
-    langfuseRequestedRef.current = false;
-  }
-  const capabilityErrorOwner = getNanobotFeatureErrorOwner();
-  const langfuseCapabilityError = capabilityError
-    && (capabilityErrorOwner === "langfuse" || (capabilityErrorOwner === null && langfuseRequestedRef.current))
-    ? capabilityError
-    : null;
-  const observabilityError = runtimeConfig.errors.observability || null;
-
-  useEffect(() => {
-    if (!langfuseCapabilityError || !showToast) return;
-    const handle = showToast({
-      tone: "error",
-      message: langfuseCapabilityError,
-      dedupeKey: "settings:runtime:langfuse:install",
-      action: {
-        label: t("common.retry"),
-        run: () => {
-          langfuseRequestedRef.current = true;
-          onInstallCapability("langfuse");
-        },
-      },
-    });
-    return () => handle.dismiss();
-  }, [langfuseCapabilityError, onInstallCapability, showToast, t]);
-
-  useEffect(() => {
-    if (!observabilityError || !showToast) return;
-    const handle = showToast({
-      tone: "error",
-      message: observabilityError,
-      dedupeKey: "settings:runtime:observability",
-    });
-    return () => handle.dismiss();
-  }, [observabilityError, showToast]);
 
   const engineState = isRestarting
     ? tx("settings.values.restartingEngine", "Restarting")
@@ -264,76 +205,6 @@ function RuntimeSettingsInner({
           </SettingsGroup>
         </section>
       ) : null}
-
-      <section>
-        <SettingsSectionTitle>{tx("settings.observability.title", "Observability")}</SettingsSectionTitle>
-        <SettingsGroup>
-          <SettingsRow
-            targetId="runtime-agents.defaults.langfuse_enabled"
-            title="Langfuse"
-            description={
-              settings.observability?.configured
-                ? t("settings.observability.configured")
-                : tx(
-                    "settings.observability.environment",
-                    "Set LANGFUSE_SECRET_KEY and LANGFUSE_PUBLIC_KEY, then restart nanobot.",
-                  )
-            }
-          >
-            <BlurMorph
-              contentKey={
-                capabilitiesLoading
-                  ? "loading"
-                  : langfuseFeature?.installed
-                    ? settings.observability?.configured
-                      ? "configured"
-                      : "needs-setup"
-                    : capabilityAction === "enable:langfuse"
-                      ? "installing"
-                      : "install"
-              }
-              inline
-            >
-              {capabilitiesLoading ? (
-                <LoadingRing className="h-4 w-4 text-muted-foreground" />
-              ) : langfuseFeature?.installed ? (
-                <StatusPill tone={settings.observability?.configured ? "success" : "neutral"}>
-                  {settings.observability?.configured
-                    ? t("settings.values.configured")
-                    : tx("settings.values.needsSetup", "Needs setup")}
-                </StatusPill>
-              ) : (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={capabilityAction === "enable:langfuse"}
-                  onClick={() => {
-                    langfuseRequestedRef.current = true;
-                    onInstallCapability("langfuse");
-                  }}
-                  className="rounded-full"
-                >
-                  {capabilityAction === "enable:langfuse" ? (
-                    <LoadingRing className="mr-1.5 h-3.5 w-3.5" />
-                  ) : null}
-                  {capabilityAction === "enable:langfuse"
-                    ? tx("settings.capabilities.installing", "Installing required packages…")
-                    : t("settings.observability.install")}
-                </Button>
-              )}
-            </BlurMorph>
-            <span className="ms-3 inline-flex">
-              <ToggleButton
-                id="runtime-agents.defaults.langfuse_enabled"
-                label={t("settings.observability.allow")}
-                checked={runtimeConfig.value(LANGFUSE_TRACING_FIELD.path) === true}
-                disabled={!settings.runtime_config || isRestarting || runtimeConfig.saving === LANGFUSE_TRACING_FIELD.group}
-                onChange={(enabled) => runtimeConfig.change(LANGFUSE_TRACING_FIELD, enabled)}
-              />
-            </span>
-          </SettingsRow>
-        </SettingsGroup>
-      </section>
 
       <section>
         <SettingsSectionTitle>{t("settings.sections.system")}</SettingsSectionTitle>

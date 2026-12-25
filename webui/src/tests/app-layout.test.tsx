@@ -9,7 +9,7 @@ import { openOverview } from "./open-overview";
 
 describe("App layout", () => {
   it("keeps document skeletons during bootstrap", async () => {
-    for (const surface of ["skills", "apps", "channels", "automations", "settings", "chat"]) {
+    for (const surface of ["skills", "apps", "automations", "settings", "chat"]) {
       await resetAppScenario();
       window.history.replaceState(null, "", `/#/${surface}`);
       vi.mocked(fetchBootstrap).mockReturnValueOnce(new Promise(() => {}));

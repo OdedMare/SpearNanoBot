@@ -77,7 +77,8 @@ def _isolate_runtime_stores(
     import nanobot.llm_usage.service as llm_usage
     import nanobot.pairing.store as pairing_store
     import nanobot.session.location as session_location
-    from nanobot.webui import sidebar_state, star_prompt, workspaces
+    from nanobot.webui import sidebar_state, workspaces
+    from nanobot.webui.mcp_presets import _parse_presets
 
     data_root = tmp_path_factory.getbasetemp() / "runtime-data" / uuid4().hex
 
@@ -104,7 +105,11 @@ def _isolate_runtime_stores(
     monkeypatch.setattr("nanobot.session.image_attachments.get_data_dir", data_dir)
     monkeypatch.setattr(sidebar_state, "get_webui_dir", webui_dir)
     monkeypatch.setattr(workspaces, "get_webui_dir", webui_dir)
-    monkeypatch.setattr(star_prompt, "get_webui_dir", lambda: runtime_subdir("webui"))
+    # The shipped catalog is empty; its behavior is still tested with sample entries.
+    monkeypatch.setattr(
+        "nanobot.webui.mcp_presets_api.MCP_PRESETS",
+        _parse_presets(Path(__file__).with_name("tests").joinpath("fixtures/mcp_presets.json").read_text(encoding="utf-8")),
+    )
     monkeypatch.setattr(pairing_store, "_store_path", lambda: data_dir() / "pairing.json")
     monkeypatch.setattr(llm_usage, "get_data_dir", data_dir)
     stores: dict[Path, llm_usage.LLMUsageStore] = {}
@@ -114,6 +119,28 @@ def _isolate_runtime_stores(
     finally:
         for store in stores.values():
             store.close()
+
+
+@pytest.fixture(autouse=True)
+def _unlock_online_code(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Exercise the shared tool, provider and catalog code with everything it supports.
+
+    What the air-gapped build actually ships is covered by ``tests/test_airgap.py``,
+    which overrides this fixture with an empty one.
+    """
+    import nanobot.apps.cli.service as cli_service
+    from nanobot.providers.registry import PROVIDERS
+
+    every_provider = frozenset(spec.name for spec in PROVIDERS)
+    monkeypatch.setattr("nanobot.agent.tools.loader._ONLINE_MODULES", frozenset())
+    monkeypatch.setattr("nanobot.webui.settings_models.OFFLINE_PROVIDERS", every_provider)
+    monkeypatch.setattr("nanobot.providers.registry.OFFLINE_PROVIDERS", every_provider)
+    raw = cli_service.CLI_ANYTHING_RAW_BASE
+    monkeypatch.setattr(cli_service, "_CATALOG_SOURCES", (
+        ("harness", cli_service.CLI_ANYTHING_REGISTRY_URL, raw, True),
+        ("public", cli_service.CLI_ANYTHING_PUBLIC_REGISTRY_URL, raw, True),
+        ("extensions", cli_service.NANOBOT_EXTENSION_REGISTRY_URL, cli_service.NANOBOT_EXTENSION_RAW_BASE, False),
+    ))
 
 
 @pytest.fixture(scope="session", autouse=True)

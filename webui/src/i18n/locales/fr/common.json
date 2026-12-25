@@ -1817,6 +1817,16 @@
       "signOutConfirmDescription": "Les identifiants OAuth enregistrés pour {{provider}} seront révoqués. Vous devrez vous reconnecter pour utiliser les modèles de ce fournisseur.",
       "signingOut": "Déconnexion"
     },
+    "skillhub": {
+      "description": "Connectez le serveur SkillHub de votre organisation pour parcourir et installer ses skills.",
+      "connect": "Connecter",
+      "edit": "Paramètres de connexion",
+      "url": "Adresse du serveur",
+      "token": "Jeton d’accès (facultatif)",
+      "tokenHelp": "Requis uniquement pour les skills privées ou d’équipe. Laissez vide pour conserver le jeton enregistré.",
+      "save": "Enregistrer",
+      "empty": "Ce serveur ne contient encore aucune skill."
+    },
     "skills": {
       "views": "Vues des compétences",
       "installedTab": "Installées",

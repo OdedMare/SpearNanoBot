@@ -142,7 +142,7 @@ describe("settings-sidebar", () => {
 
       {
         mockMobileMedia();
-        render(<Sidebar activeSection="image" />);
+        render(<Sidebar activeSection="memory" />);
         await user.click(screen.getByRole("button", { name: "Settings: Capabilities" }));
         expect(screen.getByRole("menuitem", { name: "Capabilities" }))
           .toHaveAttribute("aria-current", "page");

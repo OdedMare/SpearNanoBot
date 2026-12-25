@@ -919,7 +919,6 @@ function TraceLinePreviewRow({
         action={action}
         title={linkText}
         href={trace.url}
-        host={trace.host}
         displayUrl={trace.detail}
         active={rowActive}
         tone={failed ? "error" : status === "done" ? "success" : "active"}

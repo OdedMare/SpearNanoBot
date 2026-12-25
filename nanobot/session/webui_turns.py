@@ -63,7 +63,6 @@ from nanobot.webui.session_identity import (
     webui_display_session_key,
 )
 from nanobot.webui.sidebar_state import ensure_webui_archives_imported
-from nanobot.webui.star_prompt import update_star_prompt
 from nanobot.webui.transcript import WebUITranscriptRecorder
 
 WEBUI_SESSION_METADATA_KEY = "webui"
@@ -598,17 +597,6 @@ class WebuiTurnCoordinator:
                 failure_model=failure_model,
                 failure_detail=event.failure_message,
             )
-        if (
-            event.outcome == "completed"
-            and is_webui_session_key(event.context.session_key)
-            and SUBAGENT_RUN_META not in event.context.metadata
-        ):
-            turn_id = event.context.metadata.get(WEBUI_TURN_METADATA_KEY)
-            if isinstance(turn_id, str) and turn_id:
-                try:
-                    update_star_prompt("completed", turn_id=turn_id)
-                except (OSError, ValueError, TimeoutError):
-                    logger.warning("Could not persist Star invitation usage")
 
     async def _handle_goal_state_changed(self, event: GoalStateChanged) -> None:
         if not self._is_websocket_event(event.context):

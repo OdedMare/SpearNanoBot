@@ -227,7 +227,7 @@ test("project breathing fill, movable panel/mobile sheet, handle colors across t
       await trigger(2).hover();
       await expect(popover).toBeVisible();
       await page.mouse.move(anchor.x + anchor.width / 2, anchor.y + anchor.height + 4);
-      await popover.getByRole("button", { name: /^Telegram Telegram @cats Running$/ }).click();
+      await popover.getByRole("button", { name: /^Telegram telegram @cats Running$/ }).click();
       await expect(page).toHaveURL(new RegExp(`${encodeURIComponent(channelKey)}$`));
       await expect(page.getByText(`Saved reply for ${channelKey}`, { exact: true })).toBeVisible();
       await expect(popover).toBeHidden();
@@ -261,7 +261,7 @@ test("project breathing fill, movable panel/mobile sheet, handle colors across t
       const panelRows = page.getByRole("region", { name: "Active topics" }).getByRole("listitem");
       await expect(panelRows.last()).toContainText(titles[2]);
       await expect(page.getByTestId("live-pulse-trigger")).toHaveCount(0);
-      const row = page.getByRole("button", { name: /^Telegram Telegram @cats Running$/ });
+      const row = page.getByRole("button", { name: /^Telegram telegram @cats Running$/ });
       const logo = page.getByTestId("topbar-overview-button");
       const chatLogo = (await logo.boundingBox())!;
       await page.getByRole("button", { name: "Switch host" }).click();

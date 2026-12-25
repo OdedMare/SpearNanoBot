@@ -180,26 +180,6 @@ describe("settings-automations", () => {
   }
 
   describe("automation channel identity", () => {
-    it("uses channel-owned names in the detail when the language changes", async () => {
-      const detail = renderAutomationDetail("email");
-      expect(detail.getByText("Email")).toBeVisible();
-
-      for (const [locale, name] of [
-        ["zh-CN", "电子邮件"],
-        ["ja", "メール"],
-        ["es", "Correo electrónico"],
-      ]) {
-        await act(async () => { await i18n.changeLanguage(locale); });
-        expect(detail.getByText(name)).toBeVisible();
-        expect(detail.queryByText("Email")).not.toBeInTheDocument();
-      }
-    });
-
-    it("resolves aliases through the owning channel namespace", async () => {
-      await i18n.changeLanguage("zh-CN");
-      const detail = renderAutomationDetail("wechat");
-      expect(detail.getByText("微信")).toBeVisible();
-    });
 
     it.each([
       ["api", "API"],

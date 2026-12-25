@@ -24,7 +24,6 @@ import {
   fetchMcpOAuthStatus,
   fetchMcpPresets,
   fetchPairingRequests,
-  fetchMarketplaceSkillTrends,
   fetchNanobotFeatures,
   fetchProviderModels,
   fetchPromptIndex,
@@ -35,12 +34,10 @@ import {
   fetchSkillDetail,
   fetchSkills,
   fetchSubagentTasks,
-  fetchTrendingMarketplaceSkills,
   fetchWebuiThread,
   fetchWebuiThreadTraceDetail,
   fetchWorkspaces,
   importMcpConfig,
-  installMarketplaceSkill,
   listSessions,
   listSlashCommands,
   loginProviderOAuth,
@@ -53,7 +50,6 @@ import {
   runCliAppAction,
   runMcpPresetAction,
   saveCustomMcpServer,
-  searchMarketplaceSkills,
   searchSessionHistory,
   startMcpOAuth,
   cancelChannelConnect,
@@ -741,7 +737,7 @@ describe("webui API helpers", () => {
     );
   });
 
-  it("fetches skill details, marketplace search, trending, and trends", async () => {
+  it("fetches skill details", async () => {
     await fetchSkillDetail("tok", "current web");
     expect(fetch).toHaveBeenCalledWith(
       "/api/webui/skills/current%20web",
@@ -749,58 +745,9 @@ describe("webui API helpers", () => {
         headers: { Authorization: "Bearer tok" },
       }),
     );
-
-    resetMocks();
-    await searchMarketplaceSkills("tok", "React & testing");
-    expect(fetch).toHaveBeenCalledWith(
-      "/api/webui/skills/search?q=React+%26+testing&provider=all",
-      expect.objectContaining({
-        headers: { Authorization: "Bearer tok" },
-      }),
-    );
-
-    resetMocks();
-    await fetchTrendingMarketplaceSkills("tok", "skillhub");
-    expect(fetch).toHaveBeenCalledWith(
-      "/api/webui/skills/trending?provider=skillhub",
-      expect.objectContaining({
-        headers: { Authorization: "Bearer tok" },
-      }),
-    );
-
-    resetMocks();
-    await fetchMarketplaceSkillTrends("tok", [
-      "vercel-labs/skills/find-skills",
-      "acme/skills/react",
-    ]);
-    expect(fetch).toHaveBeenCalledWith(
-      "/api/webui/skills/trends?id=vercel-labs%2Fskills%2Ffind-skills&id=acme%2Fskills%2Freact",
-      expect.objectContaining({
-        headers: { Authorization: "Bearer tok" },
-      }),
-    );
   });
 
-  it("installs, updates, and deletes skills over WebSocket", async () => {
-    await installMarketplaceSkill(
-      mutationTransport,
-      "skillhub",
-      "@tencent/skills",
-      "ima-skills",
-      "1.1.8",
-    );
-    expect(requestMutation).toHaveBeenCalledWith(
-      "skill.install",
-      {
-        provider: "skillhub",
-        source: "@tencent/skills",
-        skill: "ima-skills",
-        version: "1.1.8",
-      },
-      150_000,
-    );
-
-    resetMocks();
+  it("updates and deletes skills over WebSocket", async () => {
     await updateSkillEnabled(mutationTransport, "custom skill", false);
     expect(requestMutation).toHaveBeenLastCalledWith(
       "skill.update",

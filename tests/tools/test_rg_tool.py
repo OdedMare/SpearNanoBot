@@ -72,6 +72,7 @@ def test_loader_search_backend_selection_and_fallbacks(tmp_path, monkeypatch):
 
     with monkeypatch.context() as mp:
         config = ToolsConfig()
+        config.exec.enable = True
         config.exec.path_prepend = str(tmp_path / "before")
         config.exec.path_append = str(tmp_path / "after")
         captured = {}

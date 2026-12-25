@@ -10,14 +10,6 @@ LINK_PREVIEW_CAPABILITY = "webui.link-preview.v1"
 GATEWAY_STOP_CAPABILITY = "webui.gateway-stop.v1"
 PROFILE_IMPORT_CAPABILITY = "webui.profile-import.v1"
 BINARY_ATTACHMENTS_CAPABILITY = "webui.attachments.binary.v1"
-UPDATE_PLAN_CAPABILITY = "webui.update-plans.v1"
-UPDATE_JOB_CAPABILITY = "webui.update-jobs.read.v1"
-UPDATE_PREPARATION_CAPABILITY = "webui.update-jobs.prepare.v1"
-UPDATE_EXECUTION_CAPABILITY = "webui.update-jobs.execute.v1"
-UPDATE_RETRY_CAPABILITY = "webui.update-jobs.retry-handoff.v1"
-UPDATE_SETTLE_HANDOFF_CAPABILITY = "webui.update-jobs.settle-handoff.v1"
-UPDATE_FLOW_CAPABILITY = "webui.update-flow.v1"
-UPDATE_CHANNEL_CAPABILITY = "webui.update-channels.v1"
 PROMPT_NAVIGATION_CAPABILITY = "webui.prompt-navigation.v1"
 SANDBOX_SETTINGS_CAPABILITY = "webui.sandbox-settings.v1"
 MODEL_OPTIONS_CAPABILITY = "webui.model-options.v1"
@@ -38,9 +30,7 @@ def webui_contract(*, can_stop_gateway: bool = False, can_import_profile: bool =
         "max_protocol": WEBUI_PROTOCOL,
         "capabilities": [
             CORE_CAPABILITY,
-            BINARY_ATTACHMENTS_CAPABILITY, LINK_PREVIEW_CAPABILITY, UPDATE_PLAN_CAPABILITY,
-            UPDATE_JOB_CAPABILITY, UPDATE_PREPARATION_CAPABILITY, UPDATE_EXECUTION_CAPABILITY,
-            UPDATE_RETRY_CAPABILITY, UPDATE_SETTLE_HANDOFF_CAPABILITY, UPDATE_FLOW_CAPABILITY, UPDATE_CHANNEL_CAPABILITY,
+            BINARY_ATTACHMENTS_CAPABILITY, LINK_PREVIEW_CAPABILITY,
             PROMPT_NAVIGATION_CAPABILITY,
             SANDBOX_SETTINGS_CAPABILITY, MODEL_OPTIONS_CAPABILITY,
             SUBAGENT_CAPABILITY, SUBAGENT_HISTORY_CAPABILITY,

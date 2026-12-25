@@ -1817,6 +1817,16 @@
       "signOutConfirmDescription": "{{provider}} に保存されている OAuth 認証情報は取り消されます。このプロバイダーのモデルを使用するには再サインインが必要です。",
       "signingOut": "サインアウト中"
     },
+    "skillhub": {
+      "description": "組織の SkillHub サーバーに接続して、スキルを閲覧・インストールします。",
+      "connect": "接続",
+      "edit": "接続設定",
+      "url": "サーバーアドレス",
+      "token": "アクセストークン（任意）",
+      "tokenHelp": "チームまたは非公開のスキルにのみ必要です。空欄にすると保存済みのトークンを維持します。",
+      "save": "保存",
+      "empty": "このサーバーにはまだスキルがありません。"
+    },
     "skills": {
       "views": "スキル表示",
       "installedTab": "インストール済み",

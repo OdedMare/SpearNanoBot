@@ -10,18 +10,12 @@ from uuid import uuid4
 
 import httpx
 import pytest
-import typer
 from packaging.tags import Tag
-from rich.text import Text
-from typer.testing import CliRunner
 
 from nanobot import update_guidance
-from nanobot.cli.update import update as update_command
 from nanobot.config.home import get_selected_home_path, set_home_path
 from nanobot.installation_lock import (
-    InstallationBusyError,
     file_access,
-    installation_access,
     installation_state_dir,
     pending_update_path,
 )
@@ -217,90 +211,6 @@ def test_probe_reads_fresh_interpreter_and_owner_receipt(tmp_path, monkeypatch):
                 assert snapshot.records[record.name] == hashlib.sha256(record.read_bytes()).hexdigest()
                 record.write_text(record.read_text() + "\n# installation metadata changed\n")
             assert inspect_installation().fingerprint != before, (owner, has_uv_receipt)
-
-
-def test_update_cli_plan_channel_and_saved_job_recovery(tmp_path, monkeypatch):
-    from nanobot import update, update_jobs, update_plan
-    from nanobot.cli import update as cli_update
-    from nanobot.update_jobs import UpdateJobView
-    from nanobot.update_worker import Phase
-
-    app = typer.Typer()
-    app.command()(update_command)
-    runner = CliRunner()
-
-    async def preview(channel):
-        assert channel is None
-        return plan()
-
-    with monkeypatch.context() as mp:
-        mp.setattr(update_plan, "preview_release_update", preview)
-        mp.setattr(update, "update_installation", lambda **kwargs: pytest.fail("plan invoked installer"))
-        result = runner.invoke(app, ["--plan"])
-    assert result.exit_code == 0, result.output
-    output = json.loads(result.stdout)
-    assert output["target"]["version"] == "0.3.5"
-    assert output["action"] == "upgrade"
-
-    with monkeypatch.context() as mp:
-        mp.setattr(update, "update_installation", lambda **kwargs: pytest.fail("unexpected installer"))
-        for channel in ("stable", "preview"):
-            result = runner.invoke(app, ["--channel", channel])
-            assert result.exit_code != 0, channel
-            assert "requires --plan" in Text.from_ansi(result.output).plain, channel
-
-    for retry in (False, True):
-        case_dir = tmp_path / f"job_{retry}"
-        case_dir.mkdir()
-        identifier, confirmation = str(uuid4()), uuid4().hex
-        job = UpdateJobView(
-            id=identifier, installation_id="a" * 64, host="test", previous_version="0.3.4",
-            target_version="0.3.5", channel="stable", recorded_phase=Phase.HANDOFF_FAILED,
-            attempt=0, mutation_started=False, updated_at=100, execution_confirmation_id=confirmation,
-        )
-        calls = []
-
-        def saved(plan_id, _id=identifier, _job=job):
-            assert plan_id == _id
-            return _job
-
-        def handoff(directory, previous, _id=identifier, _conf=confirmation, _calls=calls):
-            assert directory.name == _id and previous == _conf
-            with pytest.raises(InstallationBusyError):
-                with installation_access(updating=True):
-                    pytest.fail("Recovery controller released its runtime too early")
-            _calls.append(_id)
-
-        with monkeypatch.context() as mp:
-            mp.setattr(Path, "home", classmethod(lambda cls, _dir=case_dir: _dir))
-            mp.setattr(sys, "prefix", str(case_dir / "environment"))
-            mp.setattr(update_jobs, "read_update_job", saved)
-            mp.setattr(update_jobs, "retry_handoff", handoff)
-            mp.setattr(update, "update_installation", lambda **kwargs: pytest.fail("Unexpected legacy installer"))
-            arguments = ["--job", identifier]
-            if retry:
-                arguments += ["--retry-handoff", "--previous-confirmation", confirmation, "--confirm-restart"]
-            result = runner.invoke(app, arguments)
-        assert result.exit_code == 0, result.output
-        assert json.loads(result.stdout) == job.model_dump(mode="json")
-        assert calls == ([identifier] if retry else [])
-
-    ambiguous_cases = [
-        ["--retry-handoff"],
-        ["--job", "id", "--confirm-restart"],
-        ["--job", "id", "--retry-handoff", "--confirm-restart"],
-        ["--job", "id", "--previous-confirmation", "confirmation"],
-        ["--job", "id", "--retry-handoff", "--previous-confirmation", "confirmation"],
-        ["--job", "id", "--check"],
-        ["--job", "id", "--dev"],
-        ["--job", "id", "--plan"],
-        ["--job", "id", "--channel", "preview"],
-        ["--job", "id", "--allow-downgrade"],
-    ]
-    with monkeypatch.context() as mp:
-        mp.setattr(cli_update, "_saved_job", lambda *args: pytest.fail("Ambiguous recovery was executed"))
-        for arguments in ambiguous_cases:
-            assert runner.invoke(app, arguments).exit_code != 0, arguments
 
 
 @pytest.fixture

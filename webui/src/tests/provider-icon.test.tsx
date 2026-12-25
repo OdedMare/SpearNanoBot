@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, act, screen, within, render as renderUI, wa
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProviderIcon } from "@/components/settings/shared/ProviderIcon";
 import { __clearLogoFallbackCacheForTests } from "@/hooks/useLogoFallback";
-import { providerBrand } from "@/lib/provider-brand";
+import { logoFallbackUrls, providerBrand } from "@/lib/provider-brand";
 import { OverviewSettings } from "@/components/settings/overview/OverviewSettings";
 import { ProviderPickerIcon } from "@/components/settings/shared/ModelControls";
 import { ModelPresetBadge } from "@/components/thread/ModelPresetBadge";
@@ -17,268 +17,56 @@ import type { SessionModelOptions } from "@/lib/types";
 import userEvent, { PointerEventsCheckLevel } from "@testing-library/user-event";
 
 describe("provider-icon", () => {
-  describe("settings provider icons", () => {
-    beforeEach(__clearLogoFallbackCacheForTests);
-    afterEach(cleanup);
+  beforeEach(__clearLogoFallbackCacheForTests);
+  afterEach(cleanup);
 
-    function expectFootprint(icon: Element) {
-      expect(icon).toHaveClass("h-8", "w-8", "shrink-0", "overflow-hidden", "rounded-[9px]");
-      expect(icon.className.split(/\s+/).some((value) => value.startsWith("border"))).toBe(false);
+  it("uses only logos served by the app and falls back to initials or a generic icon", () => {
+    const { container, rerender } = render(<ProviderIcon provider="anthropic" showBrandLogos />);
+    const image = container.querySelector("img")!;
+    expect(image).toHaveAttribute("src", providerBrand("anthropic")!.logoUrl);
+    expect(image.getAttribute("src")).toMatch(/^(\/|data:image\/)/);
+    fireEvent.load(image);
+    expect(image).toHaveClass("opacity-100");
+
+    for (const [provider, initials] of [["ollama", "O"], ["vllm", "VL"], ["lm_studio", "LM"], ["ovms", "OV"]]) {
+      rerender(<ProviderIcon provider={provider} showBrandLogos />);
+      expect(container.querySelector("img"), provider).toBeNull();
+      expect(container.firstElementChild, provider).toHaveTextContent(initials);
     }
-
-    it("shows inset brand logos on a single white tile after loading", () => {
-      const providers = [
-        "openai_codex", "anthropic", "deepseek", "gemini", "longcat", "openrouter", "github_copilot",
-        "edenai", "kimi_coding",
-      ];
-      for (const provider of providers) {
-        __clearLogoFallbackCacheForTests();
-        const { container } = render(<ProviderIcon provider={provider} showBrandLogos />);
-        const icon = container.firstElementChild!;
-        const image = icon.querySelector("img")!;
-        const fallback = icon.querySelector("span")!;
-
-        expectFootprint(icon);
-        expect(icon, provider).toHaveClass("bg-muted");
-        expect(fallback, provider).toHaveTextContent(providerBrand(provider)!.initials);
-        expect(fallback, provider).toHaveClass("opacity-100");
-        expect(image, provider).toHaveClass("h-6", "w-6", "object-contain", "opacity-0");
-        expect(image, provider).toHaveAttribute("alt", "");
-
-        fireEvent.load(image);
-
-        expectFootprint(icon);
-        expect(icon, provider).toHaveClass("bg-white");
-        expect(icon, provider).not.toHaveClass("bg-muted");
-        expect(icon, provider).not.toHaveAttribute("style");
-        expect(fallback, provider).toHaveClass("opacity-0");
-        expect(image, provider).toHaveClass("opacity-100");
-        for (const className of ["invert", "grayscale"]) {
-          expect(image, `${provider} ${className}`).not.toHaveClass(className);
-        }
-        cleanup();
-      }
-    });
-
-    it("does not double-frame primary tiles while preserving unknown fallback assets", () => {
-      const providers = [
-        "aihubmix", "aimlapi_gateway", "bedrock", "exa", "groq", "lm_studio", "minimax", "minimax_anthropic",
-        "modelscope", "moonshot", "olostep", "opencode", "opencode_zen", "opencode_go",
-        "shengsuanyun", "tavily", "xai", "xai_grok", "xai-grok", "xiaomi_mimo", "zhipu",
-      ];
-      for (const provider of providers) {
-        __clearLogoFallbackCacheForTests();
-        const { container } = render(<ProviderIcon provider={provider} showBrandLogos />);
-        const icon = container.firstElementChild!;
-        const image = icon.querySelector("img")!;
-        expectFootprint(icon);
-        expect(image, provider).toHaveAttribute("src", providerBrand(provider)!.logoUrl);
-        expect(image, provider).toHaveClass("h-8", "w-8", "object-contain", "opacity-0");
-
-        fireEvent.load(image);
-        expect(image, provider).toHaveClass("opacity-100");
-        expect(icon, provider).toHaveClass("bg-transparent");
-        for (const className of ["bg-white", "bg-muted"]) {
-          expect(icon, `${provider} ${className}`).not.toHaveClass(className);
-        }
-
-        fireEvent.error(image);
-        expect(image, provider).toHaveAttribute("src", providerBrand(provider)!.logoUrls[1]);
-        expect(image, provider).toHaveClass("h-6", "w-6", "object-contain", "opacity-0");
-        expect(icon, provider).toHaveClass("bg-muted");
-        fireEvent.load(image);
-        expectFootprint(icon);
-        expect(image, provider).toHaveClass("h-6", "w-6", "opacity-100");
-        expect(icon, provider).toHaveClass("bg-white");
-        expect(icon, provider).not.toHaveClass("bg-transparent");
-        cleanup();
-      }
-    });
-
-    it.each(["aimlapi_gateway", "opencode", "xai_grok"])("fills the compact provider picker icon for %s", (provider) => {
-      const { getByTestId } = render(<ProviderIcon provider={provider} showBrandLogos compact />);
-      const icon = getByTestId(`provider-logo-${provider}`);
-      const image = icon.querySelector("img")!;
-      fireEvent.load(image);
-      expect(icon).toHaveClass("h-6", "w-6", "rounded-[7px]", "bg-transparent");
-      expect(image).toHaveClass("h-6", "w-6", "object-contain");
-    });
-
-    it("handles image failures, disabled logos, and unknown or custom providers without changing footprint", () => {
-      {
-        const { container } = render(<ProviderIcon provider="openai_codex" showBrandLogos />);
-        const icon = container.firstElementChild!;
-        const fallback = icon.querySelector("span")!;
-
-        for (const url of providerBrand("openai_codex")!.logoUrls) {
-          const image = icon.querySelector("img")!;
-          expect(image).toHaveAttribute("src", url);
-          expect(image).toHaveClass("opacity-0");
-          fireEvent.error(image);
-          expect(container.firstElementChild).toBe(icon);
-          expectFootprint(icon);
-          expect(icon).toHaveClass("bg-muted");
-          expect(fallback).toHaveClass("opacity-100");
-        }
-
-        expect(icon.querySelector("img")).toBeNull();
-        expect(fallback).toHaveTextContent("AI");
-        expect(icon).toHaveAttribute("aria-hidden", "true");
-        cleanup();
-      }
-
-      {
-        __clearLogoFallbackCacheForTests();
-        const { container, rerender } = render(<ProviderIcon provider="openai_codex" showBrandLogos />);
-        const icon = container.firstElementChild!;
-        fireEvent.load(icon.querySelector("img")!);
-
-        rerender(<ProviderIcon provider="openai_codex" showBrandLogos={false} />);
-        expect(container.firstElementChild).toBe(icon);
-        expectFootprint(icon);
-        expect(icon).toHaveClass("bg-muted");
-        expect(icon.querySelector("img")).toBeNull();
-        expect(icon.querySelector("svg")).not.toBeNull();
-        expect(icon).not.toHaveTextContent("AI");
-
-        rerender(<ProviderIcon provider="openai_codex" showBrandLogos />);
-        expectFootprint(icon);
-        expect(icon).toHaveClass("bg-white");
-        expect(icon.querySelector("img")).toHaveClass("opacity-100");
-        cleanup();
-      }
-
-      {
-        __clearLogoFallbackCacheForTests();
-        const { container, rerender } = render(<ProviderIcon provider="custom" showBrandLogos />);
-        expectFootprint(container.firstElementChild!);
-        expect(container.firstElementChild).toHaveClass("bg-muted");
-        expect(container.firstElementChild).not.toHaveClass("bg-white");
-        expect(container.querySelector("img")).toBeNull();
-        expect(container.querySelector("svg")).not.toBeNull();
-
-        rerender(<ProviderIcon provider="my-provider" showBrandLogos />);
-        expectFootprint(container.firstElementChild!);
-        expect(container.querySelector("img")).toBeNull();
-        expect(container.querySelector("svg")).not.toBeNull();
-      }
-    });
+    for (const provider of ["custom", "my-provider", "openai"]) {
+      rerender(<ProviderIcon provider={provider} showBrandLogos />);
+      expect(container.querySelector("img"), provider).toBeNull();
+      expect(container.querySelector("svg"), provider).not.toBeNull();
+    }
+    rerender(<ProviderIcon provider="anthropic" showBrandLogos={false} />);
+    expect(container.querySelector("img")).toBeNull();
   });
-});
 
-describe("provider-icon-surfaces", () => {
-  const SURFACES = ["picker", "overview", "composer", "hero"] as const;
-  type Surface = (typeof SURFACES)[number];
-
-  describe("provider logo surfaces", () => {
-    beforeEach(__clearLogoFallbackCacheForTests);
-    afterEach(cleanup);
-
-    function renderIcon(surface: Surface, provider: string, showBrandLogos = true) {
-      const settings = settingsPayload();
-      settings.agent.resolved_provider = provider;
-      const view = render(surface === "picker"
-        ? <ProviderPickerIcon provider={provider} showBrandLogos={showBrandLogos} />
-        : surface === "overview"
-          ? <OverviewSettings settings={settings} showBrandLogos={showBrandLogos} onSelectSection={() => {}} />
-          : <ModelPresetBadge provider={provider} label={provider} isHero={surface === "hero"} />);
-      const prefix = surface === "picker" ? "provider-picker" : surface === "overview" ? "overview" : "composer-model";
-      return { ...view, icon: () => view.getByTestId(`${prefix}-logo-${provider}`) };
+  it("rejects remote logo addresses", () => {
+    for (const url of ["https://example.com/a.svg", "http://example.com/a.svg", "//example.com/a.svg", null, ""]) {
+      expect(logoFallbackUrls(url), String(url)).toEqual([]);
     }
+    expect(logoFallbackUrls("/assets/a.svg")).toEqual(["/assets/a.svg"]);
+  });
 
-    function expectFrame(surface: Surface, icon: HTMLElement) {
-      expect(icon).toHaveClass("shrink-0", "overflow-hidden");
-      expect(icon.className.split(/\s+/).some((value) => value.startsWith("border"))).toBe(false);
-      if (surface === "composer" || surface === "hero") expect(icon).toHaveClass("h-4", "w-4");
-      else expect(icon).toHaveClass("h-5", "w-5");
-    }
-
-    function resetScenario() {
+  it("shows the provider mark in the picker, overview, and composer", () => {
+    const settings = settingsPayload();
+    settings.agent.resolved_provider = "ollama";
+    for (const view of [
+      <ProviderPickerIcon provider="ollama" showBrandLogos />,
+      <OverviewSettings settings={settings} showBrandLogos onSelectSection={() => {}} />,
+      <ModelPresetBadge provider="ollama" label="ollama" isHero={false} />,
+    ]) {
+      const { container } = render(view);
+      expect(screen.getByText("O", { exact: true })).toBeInTheDocument();
+      expect(container.querySelector("img")).toBeNull();
       cleanup();
-      __clearLogoFallbackCacheForTests();
     }
+  });
 
-    it("renders surface-appropriate logos, Moonshot fallback handling, initials exhaustion, and disabled mode", () => {
-      for (const surface of SURFACES) {
-        const isInlinePill = surface === "composer" || surface === "hero";
-
-        for (const provider of ["openai", "anthropic", "github_copilot", "deepseek", "kimi_coding"]) {
-          resetScenario();
-          const view = renderIcon(surface, provider);
-          const icon = view.icon();
-          const image = icon.querySelector("img")!;
-          expectFrame(surface, icon);
-          expect(icon).toHaveClass("bg-muted");
-          expect(image).toHaveClass("opacity-0");
-          const fallback = icon.querySelector("span")!;
-          expect(fallback).toHaveTextContent(providerBrand(provider)!.initials);
-          expect(fallback).toHaveClass("opacity-100");
-          fireEvent.load(image);
-          expect(fallback).toHaveClass("opacity-0");
-
-          if (!isInlinePill) {
-            expect(icon).toHaveClass("bg-white");
-            expect(image).toHaveClass("h-3.5", "w-3.5", "opacity-100");
-          } else if (provider === "kimi_coding") {
-            expect(icon).toHaveClass("bg-white/95", "rounded-full");
-            expect(image).toHaveClass("h-3", "w-3", "opacity-100");
-          } else if (provider === "deepseek") {
-            expect(icon).toHaveClass("bg-transparent");
-            expect(icon).not.toHaveClass("bg-white");
-            expect(icon).not.toHaveClass("rounded-full");
-            expect(image).toHaveClass(surface === "hero" ? "h-3.5" : "h-[15px]", "opacity-100");
-          } else {
-            expect(icon).toHaveClass("bg-transparent");
-            expect(icon).not.toHaveClass("bg-white");
-            expect(icon).not.toHaveClass("rounded-full");
-            expect(image).toHaveClass(surface === "hero" ? "h-3.5" : "h-[15px]", "dark:invert");
-          }
-        }
-
-        resetScenario();
-        {
-          const view = renderIcon(surface, "moonshot");
-          const icon = view.icon();
-          const image = icon.querySelector("img")!;
-          expectFrame(surface, icon);
-          fireEvent.load(image);
-          expect(icon).toHaveClass("bg-transparent");
-          expect(icon).not.toHaveClass("bg-white");
-          expect(image).toHaveClass(isInlinePill ? "h-full" : "h-5");
-          fireEvent.error(image);
-          expect(image).toHaveAttribute("src", providerBrand("moonshot")!.logoUrls[1]);
-          expect(icon).toHaveClass("bg-muted");
-          expect(image).toHaveClass(isInlinePill ? "h-3" : "h-3.5", "opacity-0");
-          fireEvent.load(image);
-          expect(icon).toHaveClass(isInlinePill ? "bg-white/95" : "bg-white");
-          expect(image).toHaveClass("opacity-100");
-        }
-
-        resetScenario();
-        {
-          const view = renderIcon(surface, "moonshot");
-          for (const url of providerBrand("moonshot")!.logoUrls) {
-            const image = view.container.querySelector("img")!;
-            expect(image).toHaveAttribute("src", url);
-            fireEvent.error(image);
-          }
-          expect(view.container).toHaveTextContent("MS");
-          expect(view.container.querySelector(`img[src="${providerBrand("moonshot")!.logoUrl}"]`)).toBeNull();
-        }
-
-        if (surface === "picker" || surface === "overview") {
-          resetScenario();
-          const view = renderIcon(surface, "moonshot", false);
-          expect(view.container.querySelector("img")).toBeNull();
-        }
-      }
-    });
-
-    it("preserves the unconfigured-provider warning", () => {
-      const view = render(<ProviderPickerIcon provider="moonshot" showBrandLogos unconfigured />);
-      expect(view.getByTestId("provider-picker-unconfigured-icon")).toHaveClass("text-amber-700");
-      expect(view.container.querySelector("img")).toBeNull();
-    });
+  it("preserves the unconfigured-provider warning", () => {
+    const view = render(<ProviderPickerIcon provider="ollama" showBrandLogos unconfigured />);
+    expect(view.getByTestId("provider-picker-unconfigured-icon")).toHaveClass("text-amber-700");
   });
 });
 
@@ -413,37 +201,20 @@ describe("model-fallback-notice", () => {
       expect(onOpenSettings).toHaveBeenCalledOnce();
     });
 
-    it.each(["openai_codex", "xai_grok", "github_copilot"])("shows the rejected %s provider, not the backup", (provider) => {
-      render(<ModelFallbackNotice model="deepseek/deepseek-chat" reauthProvider={provider}
-        reauthProviderLabel={provider} onDismiss={vi.fn()} />);
+    it("shows the rejected provider, not the backup", () => {
+      render(<ModelFallbackNotice model="claude-sonnet" reauthProvider="ollama"
+        reauthProviderLabel="Ollama" onDismiss={vi.fn()} />);
       const tile = screen.getByTestId("model-fallback-notice-logo");
-      const image = tile.querySelector("img")!;
-      expect(image).toHaveAttribute("src", providerBrand(provider)!.logoUrl);
-      expect(image).toHaveAttribute("alt", "");
       expect(tile).toHaveAttribute("aria-hidden", "true");
       expect(tile).toHaveClass("h-4", "w-4", "rounded-full");
-      fireEvent.load(image);
-      expect(tile).toHaveClass("bg-transparent");
-      expect(tile).not.toHaveClass("bg-white");
-      if (provider === "xai_grok") {
-        expect(tile).toHaveClass("rounded-full");
-        expect(image).toHaveClass("h-full", "w-full");
-      } else {
-        expect(tile).not.toHaveClass("rounded-full");
-        expect(image).toHaveClass("dark:invert");
-      }
-      for (const url of providerBrand(provider)!.logoUrls) {
-        expect(tile.querySelector("img")).toHaveAttribute("src", url);
-        fireEvent.error(tile.querySelector("img")!);
-      }
       expect(tile.querySelector("img")).toBeNull();
-      expect(tile).toHaveTextContent(providerBrand(provider)!.initials.slice(0, 2));
+      expect(tile).toHaveTextContent("O");
     });
 
     it("uses the fallback model's brand for a generic notice", () => {
-      render(<ModelFallbackNotice model="xai-grok/grok-4.5" onDismiss={vi.fn()} />);
+      render(<ModelFallbackNotice model="claude-sonnet" onDismiss={vi.fn()} />);
       expect(screen.getByTestId("model-fallback-notice-logo").querySelector("img"))
-        .toHaveAttribute("src", providerBrand("xai_grok")!.logoUrl);
+        .toHaveAttribute("src", providerBrand("anthropic")!.logoUrl);
     });
   });
 });

@@ -1817,6 +1817,16 @@
       "signOutConfirmDescription": "已儲存的 {{provider}} OAuth 憑證將被撤銷。如需繼續使用此供應商的模型，需要重新登入。",
       "signingOut": "正在登出"
     },
+    "skillhub": {
+      "description": "連接組織的 SkillHub 伺服器，瀏覽並安裝其中的技能。",
+      "connect": "連接",
+      "edit": "連線設定",
+      "url": "伺服器位址",
+      "token": "存取權杖（選填）",
+      "tokenHelp": "僅團隊或私人技能需要。留空則保留已儲存的權杖。",
+      "save": "儲存",
+      "empty": "此伺服器尚無技能。"
+    },
     "skills": {
       "views": "技能檢視",
       "installedTab": "已安裝",

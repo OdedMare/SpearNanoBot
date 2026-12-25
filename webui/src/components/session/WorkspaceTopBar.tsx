@@ -25,7 +25,6 @@ import {
 import { ThemeToggleIcon } from "@/components/icons/ThemeToggleIcon";
 import { SessionHandleLabel } from "@/components/SessionHandleLabel";
 import { SidebarTopicRename } from "@/components/SidebarTopicRename";
-import { UpdateNotice } from "@/components/UpdateNotice";
 import { HostNavigationContext } from "@/components/remote/host-navigation";
 import { LazyHostSwitcher, LazyHostSwitcherMenuItem, LazyHostSwitcherSheet } from "@/components/remote/LazyHostSwitcher";
 import { MutedHandleBadge, SessionStatusDot } from "@/components/session/SessionVisuals";
@@ -55,7 +54,6 @@ import {
 } from "@/lib/session-intelligence";
 import { deriveTemporaryChatTitle } from "@/lib/temporary-chat";
 import { sidebarShortcutAria, sidebarShortcutLabel } from "@/lib/sidebar-shortcuts";
-import type { UpdateMethod } from "@/lib/endpoints/updates";
 import { resolveParentSession } from "@/lib/subagent-tasks";
 import type { ChatSummary, SessionHandle } from "@/lib/types";
 import type { ShellView } from "@/shell-route";
@@ -126,12 +124,6 @@ export interface WorkspaceTopBarProps {
   groupPanes?: readonly EnrichedSession[];
   theme: "light" | "dark";
   hostChromeInset?: boolean;
-  availableUpdate?: {
-    version: string;
-    onDismiss: () => void;
-    onRequestUpdate?: () => void;
-    installationMethod?: UpdateMethod | null;
-  };
   onOpenOverview: (scope: OverviewScope) => void;
   onBackToChat?: () => void;
   onSelectSession: (key: string) => void;
@@ -148,7 +140,6 @@ export interface WorkspaceTopBarProps {
   onOpenSkills?: () => void;
   onOpenAutomations: () => void;
   onOpenSettings: () => void;
-  onOpenUpdates?: () => void;
   onOverviewIntent?: () => void;
   onSettingsIntent?: () => void;
   onToggleTheme: () => void;
@@ -170,7 +161,6 @@ export function WorkspaceTopBar({
   groupPanes,
   theme,
   hostChromeInset = false,
-  availableUpdate,
   onOpenOverview,
   onBackToChat,
   onSelectSession,
@@ -187,7 +177,6 @@ export function WorkspaceTopBar({
   onOpenSkills,
   onOpenAutomations,
   onOpenSettings,
-  onOpenUpdates,
   onOverviewIntent,
   onSettingsIntent,
   onToggleTheme,
@@ -1003,9 +992,6 @@ export function WorkspaceTopBar({
             </Button>
           </HoverHint>
 
-          {availableUpdate && onOpenUpdates ? (
-            <UpdateNotice {...availableUpdate} onOpen={onOpenUpdates} collapsed placement="topbar" />
-          ) : null}
 
           <LazyHostSwitcher
             collapsed

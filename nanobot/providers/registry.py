@@ -894,3 +894,7 @@ def create_dynamic_spec(
         strip_model_prefixes=strip_prefixes,
         thinking_style=thinking_style,
     )
+
+
+# Providers that make sense on a closed network: self-hosted servers and compatible custom endpoints.
+OFFLINE_PROVIDERS = frozenset({"custom", "anthropic", "ollama", "vllm", "lm_studio", "ovms"})

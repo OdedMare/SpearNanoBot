@@ -11,7 +11,6 @@ from threading import Event, Timer
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
-import httpx
 import pytest
 from agent.session_helpers import append_transcript_object, run_cron_job
 from pydantic_core import ValidationError
@@ -1301,7 +1300,7 @@ async def test_webui_automations_route_manages_local_triggers(
 
 
 @pytest.mark.asyncio
-async def test_webui_skills_read_management_and_marketplace_routes(
+async def test_webui_skills_read_and_management_routes(
     bus: MagicMock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     d1 = tmp_path / "skills_read"
@@ -1387,94 +1386,6 @@ async def test_webui_skills_read_management_and_marketplace_routes(
             await ch2.stop()
             await t2
 
-    d3 = tmp_path / "skills_mkt"
-    d3.mkdir()
-    search = AsyncMock(return_value={
-        "query": "react", "install_supported": True,
-        "skills": [{"id": "acme/agent-skills/react-testing", "skill_id": "react-testing", "name": "React Testing",
-                    "source": "acme/agent-skills", "installs": 42, "url": "https://skills.sh/acme/agent-skills/react-testing", "installed": False}],
-    })
-    trending = AsyncMock(return_value={
-        "period": "24h", "install_supported": True,
-        "skills": [{"id": "acme/agent-skills/react-testing", "skill_id": "react-testing", "name": "React Testing",
-                    "source": "acme/agent-skills", "installs": 12, "url": "https://skills.sh/acme/agent-skills/react-testing", "installed": False, "rank": 1}],
-    })
-    trends = AsyncMock(return_value={"trends": {"acme/agent-skills/react-testing": [2, 4, 3, 8]}})
-
-    async def install(source: str, skill_id: str, workspace: Path, *, provider: str, version: str) -> dict[str, Any]:
-        assert (source, skill_id, workspace, provider, version) == ("acme/agent-skills", "react-testing", d3, "skills_sh", "")
-        sdir = workspace / "skills" / skill_id
-        sdir.mkdir(parents=True)
-        (sdir / "SKILL.md").write_text("---\nname: react-testing\ndescription: Test React apps.\n---\n", encoding="utf-8")
-        return {"installed": True, "already_installed": False, "name": skill_id}
-
-    install_mock = AsyncMock(side_effect=install)
-    with monkeypatch.context() as mp:
-        mp.setattr("nanobot.webui.ws_http.search_marketplace_skills", search)
-        mp.setattr("nanobot.webui.ws_http.trending_marketplace_skills", trending)
-        mp.setattr("nanobot.webui.ws_http.marketplace_skill_trends", trends)
-        mp.setattr("nanobot.webui.ws_http.install_marketplace_skill", install_mock)
-        port3 = _free_port()
-        ch3 = _ch(bus, session_manager=_seed_session(d3), workspace_path=d3, port=port3)
-        t3 = asyncio.create_task(ch3.start())
-        try:
-            assert (await _http_get(f"http://127.0.0.1:{port3}/api/webui/skills/search?q=react")).status_code == 401
-            h3 = {"Authorization": f"Bearer {ch3.gateway.tokens.issue_api_token(300)}"}
-            sr = await _http_get(f"http://127.0.0.1:{port3}/api/webui/skills/search?q=react", headers=h3)
-            assert sr.status_code == 200 and sr.json()["skills"][0]["skill_id"] == "react-testing"
-            search.assert_awaited_once_with("react", d3, provider="all")
-
-            tr = await _http_get(f"http://127.0.0.1:{port3}/api/webui/skills/trending", headers=h3)
-            assert tr.status_code == 200 and tr.json()["period"] == "24h"
-            trending.assert_awaited_once_with(d3, provider="all")
-
-            td = await _http_get(f"http://127.0.0.1:{port3}/api/webui/skills/trends?id=acme%2Fagent-skills%2Freact-testing", headers=h3)
-            assert td.status_code == 200 and td.json()["trends"] == {"acme/agent-skills/react-testing": [2, 4, 3, 8]}
-            trends.assert_awaited_once_with(["acme/agent-skills/react-testing"])
-
-            ir = await _webui_mutate(ch3, "skill.install", {"source": "acme/agent-skills", "skill": "react-testing"}, headers=h3)
-            assert ir.status_code == 200
-            assert ir.result["last_action"] == {"installed": True, "already_installed": False, "name": "react-testing"}
-            assert next(s for s in ir.result["skills"] if s["name"] == "react-testing")["source"] == "workspace"
-            install_mock.assert_awaited_once()
-        finally:
-            await ch3.stop()
-            await t3
-
-    d4 = tmp_path / "skills_origin"
-    odir = d4 / "skills" / "agent-browser"
-    odir.mkdir(parents=True)
-    orig_content = "---\nname: agent-browser\n---\nKeep my local skill.\n"
-    (odir / "SKILL.md").write_text(orig_content, encoding="utf-8")
-    (odir / ".nanobot-origin.json").write_text(json.dumps({
-        "provider": "skills_sh", "source": "vercel-labs/agent-browser", "skill_id": "agent-browser",
-    }), encoding="utf-8")
-
-    def respond(_request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"skills": [
-            {"skillId": "agent-browser", "source": "vercel-labs/agent-browser"},
-            {"skillId": "agent-browser", "source": "101-skills/superpowers"},
-        ]})
-
-    with monkeypatch.context() as mp:
-        mp.setattr("nanobot.webui.skills_marketplace._skills_client", lambda: httpx.AsyncClient(transport=httpx.MockTransport(respond)))
-        port4 = _free_port()
-        ch4 = _ch(bus, session_manager=_seed_session(d4), workspace_path=d4, port=port4)
-        t4 = asyncio.create_task(ch4.start())
-        try:
-            h4 = {"Authorization": f"Bearer {ch4.gateway.tokens.issue_api_token(300)}"}
-            for endpoint in ("search?q=agent-browser&provider=skills_sh", "trending?provider=skills_sh"):
-                r = await _http_get(f"http://127.0.0.1:{port4}/api/webui/skills/{endpoint}", headers=h4)
-                assert r.status_code == 200 and [row["installation_status"] for row in r.json()["skills"]] == ["installed", "conflict"]
-            assert (await _webui_mutate(ch4, "skill.install", {"source": "101-skills/superpowers", "skill": "agent-browser"}, headers=h4)).status_code == 409
-            same = await _webui_mutate(ch4, "skill.install", {"source": "vercel-labs/agent-browser", "skill": "agent-browser"}, headers=h4)
-            assert same.status_code == 200 and same.result["last_action"]["already_installed"] is True
-            assert any(s["name"] == "agent-browser" for s in same.result["skills"])
-            assert (odir / "SKILL.md").read_text(encoding="utf-8") == orig_content
-        finally:
-            await ch4.stop()
-            await t4
-
 
 @pytest.mark.asyncio
 async def test_webui_skill_reads_do_not_block_other_http_routes(
@@ -1525,7 +1436,7 @@ async def test_webui_skill_install_concurrency_and_remote_policies(
     d1.mkdir()
     started, finish = asyncio.Event(), asyncio.Event()
 
-    async def slow_install(source: str, skill_id: str, workspace: Path, *, provider: str, version: str) -> dict[str, Any]:
+    async def slow_install(skill_id: str, workspace: Path, config_path: Path | None) -> dict[str, Any]:
         started.set()
         await finish.wait()
         sdir = workspace / "skills" / skill_id
@@ -1535,11 +1446,11 @@ async def test_webui_skill_install_concurrency_and_remote_policies(
 
     install_mock = AsyncMock(side_effect=slow_install)
     with monkeypatch.context() as mp:
-        mp.setattr("nanobot.webui.ws_http.install_marketplace_skill", install_mock)
+        mp.setattr("nanobot.webui.ws_http.install_hub_skill", install_mock)
         ch1 = _ch(bus, session_manager=_seed_session(d1), workspace_path=d1, port=_free_port())
-        first = asyncio.create_task(_webui_mutate(ch1, "skill.install", {"source": "acme/agent-skills", "skill": "react-testing"}))
+        first = asyncio.create_task(_webui_mutate(ch1, "skillhub.install", {"skill": "react-testing"}))
         await started.wait()
-        overlapping = await _webui_mutate(ch1, "skill.install", {"source": "acme/agent-skills", "skill": "react-testing"})
+        overlapping = await _webui_mutate(ch1, "skillhub.install", {"skill": "react-testing"})
         assert overlapping.status_code == 409 and "already in progress" in overlapping.message and install_mock.await_count == 1
         finish.set()
         assert (await first).status_code == 200 and install_mock.await_count == 1
@@ -1560,7 +1471,7 @@ async def test_webui_skill_install_concurrency_and_remote_policies(
     d3 = tmp_path / "remote_inst"
     d3.mkdir()
 
-    async def fast_install(source: str, skill_id: str, workspace: Path, *, provider: str, version: str) -> dict[str, Any]:
+    async def fast_install(skill_id: str, workspace: Path, config_path: Path | None) -> dict[str, Any]:
         sdir = workspace / "skills" / skill_id
         sdir.mkdir(parents=True)
         (sdir / "SKILL.md").write_text("---\nname: react-testing\ndescription: Test React apps.\n---\n", encoding="utf-8")
@@ -1568,12 +1479,14 @@ async def test_webui_skill_install_concurrency_and_remote_policies(
 
     with monkeypatch.context() as mp:
         mp.setattr("nanobot.config.loader._current_config_path", d3 / "config.json")
-        mp.setattr("nanobot.webui.ws_http.install_marketplace_skill", AsyncMock(side_effect=fast_install))
+        mp.setattr("nanobot.webui.ws_http.install_hub_skill", AsyncMock(side_effect=fast_install))
         ch3 = _ch(bus, session_manager=_seed_session(d3), workspace_path=d3, port=_free_port())
+        for action, params in (("skillhub.install", {"skill": "react-testing"}), ("skillhub.configure", {"url": "http://hub"})):
+            assert (await _webui_mutate(ch3, action, params, connection=_REMOTE)).status_code == 403
         cfg = load_config(ch3.gateway.settings.config.path)
         cfg.tools.webui_allow_remote_package_install = True
         save_config(cfg, ch3.gateway.settings.config.path)
-        r_inst = await _webui_mutate(ch3, "skill.install", {"source": "acme/agent-skills", "skill": "react-testing"}, connection=_REMOTE)
+        r_inst = await _webui_mutate(ch3, "skillhub.install", {"skill": "react-testing"}, connection=_REMOTE)
         assert r_inst.status_code == 200 and r_inst.result["last_action"]["name"] == "react-testing"
 
 
@@ -2026,11 +1939,9 @@ async def test_pairing_routes_and_committed_snapshot_events(
 
 
 @pytest.mark.asyncio
-async def test_static_assets_404_recovery_and_star_prompt(
+async def test_static_assets_404_and_recovery(
     bus: MagicMock, tmp_path: Path,
 ) -> None:
-    from nanobot.webui.star_prompt import StarPromptState, get_webui_dir
-
     dist = tmp_path / "dist"
     dist.mkdir()
     (dist / "index.html").write_text("<!doctype html><title>nbweb</title>")
@@ -2058,24 +1969,6 @@ async def test_static_assets_404_recovery_and_star_prompt(
     r_rec = await _webui_mutate(ch_rec, "recovery.continue", {"chat_id": "chat-1", "recovery_id": "recovery-1"})
     assert r_rec.status_code == 200 and r_rec.result["status"] == "resuming"
     recovery_action.assert_awaited_once_with("continue", {"chat_id": "chat-1", "recovery_id": "recovery-1"})
-
-    state_path = get_webui_dir() / "star-prompt.json"
-    state_path.write_text(StarPromptState(
-        completed_replies=10, active_days=["2026-09-20", "2026-09-21", "2026-09-22"],
-    ).model_dump_json(), encoding="utf-8")
-    port_s = _free_port()
-    ch_s = _ch(bus, port=port_s)
-    t_s = asyncio.create_task(ch_s.start())
-    try:
-        assert (await _http_get(f"http://127.0.0.1:{port_s}/api/webui/star-prompt/claim")).status_code in {401, 405}
-        first = await _webui_mutate(ch_s, "star_prompt.claim", {})
-        assert first.status_code == 200 and first.result == {"show": True}
-        assert (await _webui_mutate(ch_s, "star_prompt.claim", {})).result == {"show": False}
-        assert (await _webui_mutate(ch_s, "star_prompt.dismiss", {})).status_code == 200
-        assert StarPromptState.model_validate_json(state_path.read_text()).dismissed_forever
-    finally:
-        await ch_s.stop()
-        await t_s
 
 
 @pytest.mark.asyncio

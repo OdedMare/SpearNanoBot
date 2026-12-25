@@ -176,116 +176,6 @@ const STATIC_SETTING_ENTRIES: readonly StaticSettingEntry[] = [
     requiresSettings: true,
   },
 
-  {
-    id: "capabilities:image",
-    section: "capabilities",
-    labelKey: "settings.rows.imageGeneration",
-    requiresSettings: true,
-  },
-  {
-    id: "image:model",
-    section: "capabilities",
-    featureDialog: "image",
-    labelKey: "settings.rows.imageModel",
-    sectionLabelKey: "settings.rows.imageGeneration",
-    requiresSettings: true,
-  },
-  {
-    id: "image:aspect-ratio",
-    section: "capabilities",
-    featureDialog: "image",
-    labelKey: "settings.rows.defaultAspectRatio",
-    sectionLabelKey: "settings.rows.imageGeneration",
-    requiresSettings: true,
-  },
-  {
-    id: "image:size",
-    section: "capabilities",
-    featureDialog: "image",
-    labelKey: "settings.rows.defaultImageSize",
-    sectionLabelKey: "settings.rows.imageGeneration",
-    requiresSettings: true,
-  },
-  {
-    id: "image:max-images",
-    section: "capabilities",
-    featureDialog: "image",
-    openAdvanced: true,
-    labelKey: "settings.rows.maxImagesPerTurn",
-    sectionLabelKey: "settings.rows.imageGeneration",
-    requiresSettings: true,
-  },
-  {
-    id: "capabilities:voice",
-    section: "capabilities",
-    labelKey: "settings.rows.transcription",
-    helpKeys: ["settings.help.transcription"],
-    requiresSettings: true,
-  },
-  {
-    id: "voice:language",
-    section: "capabilities",
-    featureDialog: "voice",
-    labelKey: "settings.rows.transcriptionLanguage",
-    helpKeys: ["settings.help.transcriptionLanguage"],
-    sectionLabelKey: "settings.rows.transcription",
-    requiresSettings: true,
-  },
-  {
-    id: "voice:duration",
-    section: "capabilities",
-    featureDialog: "voice",
-    openAdvanced: true,
-    labelKey: "settings.rows.voiceDuration",
-    sectionLabelKey: "settings.rows.transcription",
-    requiresSettings: true,
-  },
-  {
-    id: "voice:upload",
-    section: "capabilities",
-    featureDialog: "voice",
-    openAdvanced: true,
-    labelKey: "settings.rows.voiceUpload",
-    sectionLabelKey: "settings.rows.transcription",
-    requiresSettings: true,
-  },
-  {
-    id: "web:provider",
-    section: "capabilities",
-    featureDialog: "browser",
-    labelKey: "settings.byok.webSearch.provider",
-    helpKeys: ["settings.sections.webSearch", "settings.byok.apiKey", "settings.byok.webSearch.baseUrl"],
-    sectionLabelKey: "settings.runtimeConfig.groups.web.title",
-    requiresSettings: true,
-  },
-  {
-    id: "web:max-results",
-    section: "capabilities",
-    featureDialog: "browser",
-    openAdvanced: true,
-    labelKey: "settings.rows.maxResults",
-    sectionLabelKey: "settings.runtimeConfig.groups.web.title",
-    requiresSettings: true,
-  },
-  {
-    id: "web:timeout",
-    section: "capabilities",
-    featureDialog: "browser",
-    openAdvanced: true,
-    labelKey: "settings.rows.timeout",
-    sectionLabelKey: "settings.runtimeConfig.groups.web.title",
-    requiresSettings: true,
-  },
-  {
-    id: "web:jina-reader",
-    section: "capabilities",
-    featureDialog: "browser",
-    openAdvanced: true,
-    labelKey: "settings.rows.jinaReader",
-    helpKeys: ["settings.help.jinaReader"],
-    sectionLabelKey: "settings.runtimeConfig.groups.web.title",
-    requiresSettings: true,
-  },
 
   {
     id: "advanced:local-service-access",
@@ -468,7 +358,6 @@ export function buildSettingsSearchItems({
     const page = group?.page;
     let section: SettingsSectionKey = "advanced";
     let sectionLabelKey = "settings.nav.advanced";
-    let featureDialog: SettingsSearchDestination["featureDialog"];
     let openAdvanced = false;
     let targetId = `runtime-${field.path}`;
     let fallbackTargetId = field.when ? `runtime-${field.when.path}` : undefined;
@@ -479,20 +368,9 @@ export function buildSettingsSearchItems({
       if (field.kind === "idle-compaction") {
         fallbackTargetId = "runtime-agents.defaults.session_ttl_minutes-enabled";
       }
-    } else if (page === "memory" || page === "browser") {
+    } else if (page === "memory") {
       section = "capabilities";
       sectionLabelKey = "settings.nav.capabilities";
-    } else if (page === "network") {
-      section = "capabilities";
-      featureDialog = "browser";
-      openAdvanced = true;
-      sectionLabelKey = "settings.runtimeConfig.groups.web.title";
-    } else if (page === "image") {
-      section = "capabilities";
-      featureDialog = "image";
-      openAdvanced = true;
-      sectionLabelKey = "settings.rows.imageGeneration";
-      fallbackTargetId = "image:max-images";
     } else if (field.group === "shell") {
       if (!sandboxActive && group?.enabledBy && readRuntime(group.enabledBy) === false) {
         section = "runtime";
@@ -509,7 +387,6 @@ export function buildSettingsSearchItems({
       makeItem({
         id: `runtime:${field.path}`,
         section,
-        featureDialog,
         openAdvanced: openAdvanced || undefined,
         targetId,
         fallbackTargetId,

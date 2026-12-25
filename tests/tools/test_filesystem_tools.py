@@ -194,9 +194,9 @@ class TestReadFileTool:
         assert "not found" in not_found
         assert await tool.execute() == "Error reading file: Unknown path"
 
-        builtin = await tool.execute(path="skills/weather/SKILL.md", limit=5)
+        builtin = await tool.execute(path="skills/memory/SKILL.md", limit=5)
         assert "Error" not in builtin
-        assert "weather" in builtin.lower()
+        assert "memory" in builtin.lower()
 
         dedup_target = tmp_path / "data.txt"
         dedup_target.write_text("alpha\n", encoding="utf-8")

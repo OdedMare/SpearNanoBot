@@ -8,7 +8,7 @@ from nanobot.config_base import Base
 
 class ExecToolConfig(Base):
     """Shell exec tool configuration."""
-    enable: bool = True
+    enable: bool = False
     max_runtime: int = Field(
         default=3600, ge=0,
         validation_alias=AliasChoices("maxRuntime", "max_runtime", "timeout"),

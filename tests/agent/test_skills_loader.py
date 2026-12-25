@@ -13,7 +13,7 @@ import pytest
 
 from nanobot.agent import skill_sources as agent_skills
 from nanobot.agent.context import ContextBuilder, TranscriptInput
-from nanobot.agent.skills import BUILTIN_SKILLS_DIR, SkillsLoader
+from nanobot.agent.skills import SkillsLoader
 from nanobot.agent.tools.filesystem import ListDirTool, WriteFileTool
 from nanobot.agent.tools.search import GrepTool
 from nanobot.config import paths
@@ -638,20 +638,6 @@ def test_cross_turn_cache_reuses_which_and_frontmatter_and_invalidates_on_change
         assert which_calls == ["cached-cli"]
 
 
-def test_weather_skill_uses_windows_safe_single_today_request() -> None:
-    content = (BUILTIN_SKILLS_DIR / "weather" / "SKILL.md").read_text(encoding="utf-8")
-    normalized = " ".join(content.split())
-
-    assert "On Windows PowerShell, use `curl.exe`" in normalized
-    assert "bare `curl` may resolve to `Invoke-WebRequest`" in normalized
-    assert "https://wttr.in/London?1&m" in content
-    assert 'curl.exe -s "https://wttr.in/Berlin.png" -o weather.png' in content
-    assert (
-        "Do not fetch current conditions separately when a today or forecast "
-        "request already includes them."
-    ) in normalized
-
-
 _SKILL_CREATOR_SCRIPT_DIR = Path("nanobot/skills/skill-creator/scripts").resolve()
 
 
@@ -677,12 +663,32 @@ def test_init_skill_creates_expected_files(tmp_path: Path) -> None:
     assert (skill_dir / "assets" / "example_asset.txt").exists()
 
 
-@pytest.mark.parametrize("skill", sorted(Path("nanobot/skills").glob("*/SKILL.md")), ids=lambda p: p.parent.name)
-def test_shipped_skills_can_be_validated_for_packaging(skill: Path) -> None:
+def _vendored(skill: Path) -> bool:
+    return (skill.parent / "LICENSE.txt").exists()
+
+
+_SHIPPED_SKILLS = sorted(Path("nanobot/skills").glob("*/SKILL.md"))
+
+
+@pytest.mark.parametrize("skill", [s for s in _SHIPPED_SKILLS if not _vendored(s)], ids=lambda p: p.parent.name)
+def test_own_skills_can_be_validated_for_packaging(skill: Path) -> None:
     quick_validate = _skill_creator_module("quick_validate")
     valid, message = quick_validate.validate_skill(skill.parent)
 
     assert valid, message
+
+
+def test_vendored_skills_are_loadable(tmp_path: Path) -> None:
+    """Skills copied from other projects keep their own layout; they only have to load."""
+    loader = SkillsLoader(tmp_path)
+    names = {entry["name"] for entry in loader.list_skills(filter_unavailable=False)}
+    vendored = [skill for skill in _SHIPPED_SKILLS if _vendored(skill)]
+    assert len(vendored) > 60
+    for skill in vendored:
+        metadata = loader.get_skill_metadata(skill.parent.name) or {}
+        assert skill.parent.name in names
+        assert metadata.get("name") == skill.parent.name
+        assert str(metadata.get("description", "")).strip()
 
 
 def test_validate_skill_rejects_placeholder_description(tmp_path: Path) -> None:

@@ -922,7 +922,7 @@ async def test_compaction_keeps_system_sources_and_rebuilt_prompt_in_graph(
             result = await AgentRunner().run(AgentRunSpec(
                 initial_messages=None, tools=tools,
                 runtime=LLMRuntime(provider=provider, model="test", generation=GenerationSettings(max_tokens=1000),
-                                   context_window_tokens=8192 if mode == "local" else 128000),
+                                   context_window_tokens=32768 if mode == "local" else 128000),
                 max_iterations=2, max_tool_result_chars=10000, workspace=workspace,
                 transcript_input=TranscriptInput(
                     history=[{"role": "user", "content": "previous work " * 12000}] if mode == "local" else [],

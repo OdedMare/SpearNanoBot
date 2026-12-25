@@ -1,10 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi, afterEach, beforeEach, describe } from "vitest";
-import { HostNavigationContext } from "@/components/remote/HostSwitcher";
 import { AboutSettings } from "@/components/settings/overview/OverviewSettings";
-import { VersionCheckRowView } from "@/components/settings/overview/VersionCheckRowView";
-import { NanobotClient } from "@/lib/nanobot-client";
-import { ClientProvider } from "@/providers/ClientProvider";
 import type { SettingsPayload, McpPresetInfo } from "@/lib/types";
 import { DEFAULT_LOCAL_PREFS, LOCAL_PREFS_STORAGE_KEY, readLocalPreferences, writeLocalPreferences } from "@/lib/local-preferences";
 import { jsonResponse, settingsPayload, renderSettingsView, installSettingsViewTestHooks, selectToolType, requestMutationMock } from "@/tests/settings-test-utils";
@@ -30,126 +26,15 @@ describe("settings-overview", () => {
   describe("Settings overview and appearance", () => {
     installSettingsViewTestHooks();
 
-    it("checks versions on About entry and delegates VersionCheckRowView update and preview actions", async () => {
-      for (const capabilities of [[], ["webui.core.v1"]]) {
-        resetOverviewView();
-        const fetcher = vi.fn(async () => jsonResponse({
-          updateAvailable: { currentVersion: "0.2.2", latestVersion: "0.3.6" },
-        }));
-        vi.stubGlobal("fetch", fetcher);
-        render(
-          <ClientProvider client={new NanobotClient({ url: "ws://localhost:8765" })} token="tok"
-            webuiCapabilities={capabilities}>
-            <AboutSettings settings={settingsPayload()} />
-          </ClientProvider>,
-        );
-        expect(await screen.findByRole("link", { name: "Installation guide" })).toBeVisible();
-        expect(fetcher).toHaveBeenCalledTimes(1);
-        expect(fetcher).toHaveBeenCalledWith("/api/settings/version-check", expect.any(Object));
-        expect(screen.queryByRole("button", { name: /^Update$/ })).not.toBeInTheDocument();
-      }
-
+    it("shows the installed version on About without links or network checks", () => {
       resetOverviewView();
-      const check = vi.fn();
-      const first = render(<VersionCheckRowView currentVersion="0.3.5" checking={false}
-        result={{ type: "update", latestVersion: "0.3.6", pypiUrl: "https://pypi.org/project/nanobot-ai/" }} onCheck={check} />);
-      expect(screen.getByText("v0.3.6")).toBeVisible();
-      expect(screen.getByRole("link", { name: "PyPI" })).toHaveAttribute("href", "https://pypi.org/project/nanobot-ai/");
-      first.rerender(<VersionCheckRowView currentVersion="0.3.5" checking={false} result={{ type: "up-to-date" }} onCheck={check} />);
-      expect(screen.getByText("You're up to date")).toBeVisible();
-      fireEvent.click(screen.getByRole("button", { name: "Check again" }));
-      expect(check).toHaveBeenCalledTimes(1);
-
-      resetOverviewView();
-      const requestUpdate = vi.fn();
-      const props = { currentVersion: "0.3.5", checking: false, onCheck: vi.fn(), onRequestUpdate: requestUpdate };
-      const second = render(<VersionCheckRowView {...props}
-        result={{ type: "update", latestVersion: "0.3.7.dev2026101501",
-          releaseUrl: "https://github.com/HKUDS/nanobot/releases/tag/v0.3.7.dev2026101501" }} />);
-      expect(screen.getByText("v0.3.7.dev2026101501")).toBeVisible();
-      expect(screen.getByRole("link", { name: "Release notes" })).toHaveAttribute("href",
-        "https://github.com/HKUDS/nanobot/releases/tag/v0.3.7.dev2026101501");
-      expect(requestUpdate).not.toHaveBeenCalled();
-      expect(screen.queryByRole("link", { name: "Installation guide" })).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: /^Update$/ }));
-      expect(requestUpdate).toHaveBeenCalledTimes(1);
-      second.rerender(<VersionCheckRowView {...props} currentVersion="0.3.6" result={{ type: "up-to-date" }} hasPendingUpdate />);
-      expect(screen.queryByRole("button", { name: /^Update$/ })).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: "View details" }));
-      expect(requestUpdate).toHaveBeenCalledTimes(2);
-
-      resetOverviewView();
-      const changeChannel = vi.fn().mockResolvedValue(undefined);
-      const previewUpdate = vi.fn();
-      render(<VersionCheckRowView currentVersion="0.3.6" checking={false} result={null} onCheck={vi.fn()}
-        releaseStatus={{ channel: "stable", revision: 1, currentVersion: "0.3.6", state: "current" }}
-        canChangeChannel onChangeChannel={changeChannel} onRequestUpdate={previewUpdate} />);
-      const toggle = screen.getByRole("switch", { name: "Receive preview updates" });
-      expect(toggle).toHaveAccessibleDescription("Try new features early.");
-      fireEvent.click(document.querySelector(`label[for="${toggle.id}"]`)!);
-      expect(changeChannel).toHaveBeenCalledTimes(1);
-      expect(changeChannel).toHaveBeenCalledWith("preview");
-      expect(previewUpdate).not.toHaveBeenCalled();
-    });
-
-    it("formats About commit links, missing-commit fallbacks, and remote gateway bug reports", () => {
-      const commit = "abcdef12".repeat(5);
-      renderSettingsView({
-        initialSection: "about",
-        initialSettings: { ...settingsPayload(), version: { current: "0.3.5", commit } },
-      });
-      expect(screen.getByText("v0.3.5")).toBeInTheDocument();
-      const link = screen.getByRole("link", { name: "abcdef1" });
-      expect(link).toHaveAttribute("href", `https://github.com/HKUDS/nanobot/commit/${commit}`);
-      expect(link).toHaveAttribute("title", commit);
-      const reportUrl = new URL(screen.getByRole("link", { name: "Report an issue" }).getAttribute("href")!);
-      expect(reportUrl.origin + reportUrl.pathname).toBe("https://github.com/HKUDS/nanobot/issues/new");
-      expect(reportUrl.searchParams.get("template")).toBe("bug_report.yml");
-      expect(reportUrl.searchParams.get("version")).toBe(`0.3.5 (commit ${commit})`);
-
-      for (const missingCommit of [undefined, null]) {
-        resetOverviewView();
-        renderSettingsView({
-          initialSection: "about",
-          initialSettings: { ...settingsPayload(), version: { current: "0.3.5", commit: missingCommit } },
-        });
-        expect(screen.getByText("v0.3.5")).toBeInTheDocument();
-        expect(screen.getByText("Checking")).toBeVisible();
-        expect(document.querySelector('a[href*="/commit/"]')).toBeNull();
-        const missingUrl = new URL(screen.getByRole("link", { name: "Report an issue" }).getAttribute("href")!);
-        expect(missingUrl.searchParams.get("version")).toBe("0.3.5");
-        expect(missingUrl.searchParams.get("python_version")).toBeNull();
-        expect(missingUrl.searchParams.get("os")).toBeNull();
-        expect(missingUrl.searchParams.get("channel")).toBe("WebSocket");
-        expect(missingUrl.searchParams.get("llm_provider")).toBe("openai");
-        expect(missingUrl.searchParams.get("model")).toBe("openai/gpt-4o");
-        expect(missingUrl.searchParams.get("additional")).toBeNull();
-      }
-
-      resetOverviewView();
-      vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Browser on Windows");
-      const payload: SettingsPayload = {
-        ...settingsPayload(),
-        environment: { python_version: "3.14.2", os: "Darwin", os_version: "24.4.0", architecture: "arm64" },
-      };
-      render(
-        <ClientProvider client={new NanobotClient({ url: "ws://localhost:8765" })} token="tok">
-          <HostNavigationContext.Provider value={{ kind: "embedded", name: "Remote", hostname: "private-host", open: vi.fn(), manage: vi.fn() }}>
-            <AboutSettings settings={payload} />
-          </HostNavigationContext.Provider>
-        </ClientProvider>,
-      );
-      const remoteUrl = new URL(screen.getByRole("link", { name: "Report an issue" }).getAttribute("href")!);
-      expect(remoteUrl.searchParams.get("python_version")).toBe("3.14.2");
-      expect(remoteUrl.searchParams.get("os")).toBe("macOS 24.4.0 (arm64)");
-      expect(remoteUrl.searchParams.get("channel")).toBe("WebSocket");
-      expect(remoteUrl.searchParams.get("browser")).toBe("Browser on Windows");
-      expect(remoteUrl.searchParams.get("connection")).toBe("Remote host");
-      expect(remoteUrl.searchParams.get("model")).toBe("openai/gpt-4o");
-      expect(remoteUrl.searchParams.get("llm_provider")).toBe("openai");
-      expect(remoteUrl.searchParams.get("additional")).toBeNull();
-      expect(remoteUrl.href).not.toContain(encodeURIComponent(payload.runtime.config_path));
-      expect(remoteUrl.href).not.toContain("private-host");
+      const fetcher = vi.fn();
+      vi.stubGlobal("fetch", fetcher);
+      const payload = settingsPayload();
+      render(<AboutSettings settings={{ ...payload, version: { current: "0.5.1", commit: "abcdef1234567890" } }} />);
+      expect(screen.getByText("v0.5.1 (abcdef1)")).toBeVisible();
+      expect(screen.queryByRole("link")).not.toBeInTheDocument();
+      expect(fetcher).not.toHaveBeenCalled();
     });
 
     it("preserves independent notification preferences and local or cross-tab opt-outs", () => {
@@ -472,11 +357,10 @@ describe("settings-overview", () => {
 
       resetOverviewView();
       renderSettingsView({ initialSection: "overview", initialSettings: settingsPayload(), showSidebar: true });
-      const overviewRow = screen.getByRole("button", { name: /Web search/i });
+      const overviewRow = screen.getAllByRole("button").find((item) => item.className.includes("focus-visible:ring-inset"))!;
       expect(overviewRow.className).toContain("focus-visible:ring-inset");
       fireEvent.click(screen.getByRole("button", { name: "About" }));
-      const aboutLink = screen.getByRole("link", { name: "Report an issue" });
-      expect(aboutLink.className).toContain("focus-visible:ring-inset");
+      expect(screen.queryByRole("link")).not.toBeInTheDocument();
 
       resetOverviewView();
       writeLocalPreferences({ ...DEFAULT_LOCAL_PREFS, readingTextSize: "custom", customReadingTextSize: 21 });
@@ -644,24 +528,17 @@ describe("settings-search", () => {
       await waitFor(() => expect(proxyInput).toHaveFocus());
     });
 
-    it("opens nested capability dialogs when jumping to a deep setting", async () => {
+    it("does not offer settings for online features", async () => {
       await setAppLanguage("en");
       const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
-      renderSettingsView({
-        initialSection: "overview",
-        showSidebar: true,
-        initialSettings: payloadWithRuntimeConfig(),
-      });
-
+      renderSettingsView({ initialSection: "overview", showSidebar: true, initialSettings: payloadWithRuntimeConfig() });
       await user.click(screen.getByRole("button", { name: "Search settings" }));
       const input = screen.getByRole("combobox", { name: "Search settings" });
-      await user.type(input, "Jina reader");
-
-      const list = await screen.findByRole("listbox", { name: "Search settings" });
-      await user.click(within(list).getByRole("option", { name: /Jina reader/i }));
-
-      const jinaSwitch = await screen.findByRole("switch", { name: "Jina reader" });
-      await waitFor(() => expect(jinaSwitch).toHaveFocus());
+      for (const term of ["Jina reader", "Image generation", "Langfuse", "Transcription"]) {
+        await user.clear(input);
+        await user.type(input, term);
+        await waitFor(() => expect(screen.queryByRole("listbox", { name: "Search settings" }), term).not.toBeInTheDocument());
+      }
     });
 
     it("prevents desktop popover mouseDown on listbox padding or scrollbar from blurring the input", async () => {

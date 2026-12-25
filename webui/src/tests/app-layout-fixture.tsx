@@ -21,7 +21,6 @@ import { preloadHostCompatibilityDialog } from "@/components/remote/RemoteInstan
 import { SettingsView } from "@/components/shell/useShellNavigation";
 import { LazyThreadShell } from "@/components/thread/lazy-thread-shell";
 import { preloadThreadShellSubtrees } from "@/components/thread/ThreadShell";
-import { preloadUpdateFlowDialog } from "@/providers/UpdateFlowProvider";
 import App, { MissionControlView, preloadAuthForm } from "@/App";
 
 (window as unknown as HappyWindow).happyDOM.settings.disableIframePageLoading = true;
@@ -493,7 +492,6 @@ beforeEach(async () => {
     preloadHostCompatibilityDialog(),
     preloadRemoteConnectionsPage(),
     preloadAuthForm(),
-    preloadUpdateFlowDialog(),
     SettingsView.preload(),
     MissionControlView.preload(),
     LazyThreadShell.preload(),

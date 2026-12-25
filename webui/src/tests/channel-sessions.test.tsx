@@ -22,8 +22,8 @@ const CATS = { key: "telegram:123:topic:5", id: "channel.dGVsZWdyYW06MTIzOnRvcGl
 const DOGS = { key: "telegram:123:topic:6", id: "channel.dGVsZWdyYW06MTIzOnRvcGljOjY", handle: "dogs", title: "Dog topic prompt" };
 const DM = { key: "telegram.secondary:456", id: "channel.dGVsZWdyYW0uc2Vjb25kYXJ5OjQ1Ng", handle: "note", title: "Direct message" };
 const WORK = { key: "discord:123", id: "channel.ZGlzY29yZDoxMjM", handle: "work", title: "Work prompt" };
-const telegram = { name: "Telegram" };
-const discord = { name: "Discord" };
+const telegram = { name: "telegram" };
+const discord = { name: "discord" };
 const timestamp = "2026-09-01T00:00:00Z";
 
 class TestSocket {

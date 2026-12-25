@@ -26,7 +26,6 @@ from nanobot.bus.outbound_events import TurnFailureNotice
 from nanobot.bus.queue import MessageBus
 from nanobot.cli import commands as cli_commands
 from nanobot.cli import gateway_runtime as cli_gateway_runtime
-from nanobot.cli import provider as provider_commands
 from nanobot.cli import tty as cli_tty
 from nanobot.cli import webui as cli_webui
 from nanobot.cli import webui_support as cli_webui_support
@@ -653,238 +652,6 @@ def test_cli_status_plugins_and_channels_subcommands(tmp_path: Path, monkeypatch
     assert channels_result.exit_code == 2
 
 
-def test_provider_logout_oauth_credentials_and_errors(tmp_path: Path, monkeypatch) -> None:
-    from oauth_cli_kit.providers import OPENAI_CODEX_PROVIDER
-    from oauth_cli_kit.storage import FileTokenStorage
-
-    from nanobot.config import loader
-    from nanobot.providers.github_copilot_provider import get_storage
-    from nanobot.providers.xai_oauth import get_xai_oauth_storage_path
-
-    for slug, filename, label in (
-        ("openai-codex", "codex.json", "OpenAI Codex"),
-        ("github-copilot", "github-copilot.json", "GitHub Copilot"),
-    ):
-        with monkeypatch.context() as mp:
-            token_path = tmp_path / f"logout_{slug}" / "auth" / filename
-            lock_path = token_path.with_suffix(".lock")
-            token_path.parent.mkdir(parents=True, exist_ok=True)
-            token_path.write_text("{}", encoding="utf-8")
-            lock_path.write_text("", encoding="utf-8")
-            mp.setenv("OAUTH_CLI_KIT_TOKEN_PATH", str(token_path))
-
-            result = runner.invoke(app, ["provider", "logout", slug])
-            assert result.exit_code == 0, slug
-            assert not token_path.exists(), slug
-            assert not lock_path.exists(), slug
-            assert f"Logged out from {label}" in result.stdout
-
-            missing_result = runner.invoke(app, ["provider", "logout", slug])
-            assert missing_result.exit_code == 0, slug
-            assert f"No local OAuth credentials found for {label}" in missing_result.stdout
-
-    with monkeypatch.context() as mp:
-        token_path = tmp_path / "logout_xai" / "auth" / "xai.json"
-        lock_path = token_path.with_suffix(".lock")
-        token_path.parent.mkdir(parents=True, exist_ok=True)
-        token_path.write_text("{}", encoding="utf-8")
-        lock_path.write_text("", encoding="utf-8")
-        mp.setattr("nanobot.providers.xai_oauth.get_xai_oauth_storage_path", lambda: token_path)
-        result = runner.invoke(app, ["provider", "logout", "xai-grok"])
-        assert result.exit_code == 0
-        assert not token_path.exists()
-        assert "Logged out from xAI Grok" in result.stdout
-
-    with monkeypatch.context() as mp:
-        default_config = tmp_path / "xai_cfg" / "default" / "config.json"
-        selected_config = tmp_path / "xai_cfg" / "selected" / "config.json"
-        default_token = default_config.parent / "auth" / "xai.json"
-        selected_token = selected_config.parent / "auth" / "xai.json"
-        for path in (default_token, selected_token):
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text("{}", encoding="utf-8")
-        mp.setattr(loader, "_current_config_path", default_config)
-        result = runner.invoke(app, ["provider", "logout", "xai-grok", "--config", str(selected_config)])
-        assert result.exit_code == 0
-        assert default_token.exists()
-        assert not selected_token.exists()
-        assert "Using config:" in result.stdout
-
-    unknown = runner.invoke(app, ["provider", "logout", "not-a-real-provider"])
-    assert unknown.exit_code == 1
-    assert "Unknown OAuth provider" in unknown.stdout
-
-    codex_path = FileTokenStorage(token_filename=OPENAI_CODEX_PROVIDER.token_filename).get_token_path()
-    assert (codex_path.parent.name, codex_path.name) == ("auth", "codex.json")
-    xai_path = get_xai_oauth_storage_path()
-    assert (xai_path.parent.name, xai_path.name) == ("auth", "xai.json")
-    gh_path = get_storage().get_token_path()
-    assert (gh_path.parent.name, gh_path.name) == ("auth", "github-copilot.json")
-
-
-def test_provider_login_set_main_and_error_handling(tmp_path: Path, monkeypatch) -> None:
-    import oauth_cli_kit
-
-    unknown = runner.invoke(app, ["provider", "login", "not-a-real-provider"])
-    assert unknown.exit_code == 1
-    assert "Unknown OAuth provider" in unknown.stdout
-
-    with monkeypatch.context() as mp:
-        mp.delattr(oauth_cli_kit, "get_token")
-        missing = runner.invoke(app, ["provider", "login", "openai-codex"])
-        assert missing.exit_code == 1
-        assert (
-            "This nanobot installation is missing the required oauth-cli-kit package. "
-            "Reinstall or upgrade nanobot-ai using the same installation method."
-        ) in re.sub(r"\s+", " ", missing.stdout)
-        assert missing.exception is not None
-
-    for slug, handler_key, expected_model, expected_cls, expected_ctx in (
-        ("openai-codex", "openai_codex", "openai-codex/gpt-5.6-sol", "OpenAICodexProvider", None),
-        ("github-copilot", "github_copilot", "github-copilot/gpt-5.4-mini", "GitHubCopilotProvider", None),
-        ("xai-grok", "xai_grok", "xai-grok/grok-4.6", "XAIGrokProvider", 500_000),
-    ):
-        with monkeypatch.context() as mp:
-            config_path = tmp_path / f"login_{handler_key}" / "config.json"
-            config_path.parent.mkdir(parents=True, exist_ok=True)
-            called = False
-
-            def _fake_login() -> None:
-                nonlocal called
-                called = True
-
-            mp.setitem(provider_commands._LOGIN_HANDLERS, handler_key, _fake_login)
-            result = runner.invoke(
-                app,
-                ["provider", "login", slug, "--set-main", "--config", str(config_path)],
-            )
-            assert result.exit_code == 0, slug
-            assert called is True, slug
-            assert f"Set {slug} as the main provider" in result.stdout
-            saved = Config.model_validate(json.loads(config_path.read_text(encoding="utf-8")))
-            assert saved.agents.defaults.provider == handler_key
-            assert saved.agents.defaults.model == expected_model
-            assert saved.agents.defaults.model_preset is None
-            if expected_ctx is not None:
-                assert saved.agents.defaults.context_window_tokens == expected_ctx
-            assert make_provider(saved).__class__.__name__ == expected_cls
-
-    with monkeypatch.context() as mp:
-        config_path = tmp_path / "login_model_implies_main" / "config.json"
-        config_path.parent.mkdir(parents=True, exist_ok=True)
-        mp.setitem(provider_commands._LOGIN_HANDLERS, "github_copilot", lambda: None)
-        result = runner.invoke(
-            app,
-            [
-                "provider", "login", "github-copilot",
-                "--model", "github-copilot/gpt-5.4-mini",
-                "--config", str(config_path),
-            ],
-        )
-        assert result.exit_code == 0
-        assert "Set github-copilot as the main provider" in result.stdout
-        saved = Config.model_validate(json.loads(config_path.read_text(encoding="utf-8")))
-        assert saved.agents.defaults.provider == "github_copilot"
-        assert saved.agents.defaults.model == "github-copilot/gpt-5.4-mini"
-        assert make_provider(saved).__class__.__name__ == "GitHubCopilotProvider"
-
-
-def test_provider_login_proxy_resolution_and_flows(tmp_path: Path, monkeypatch) -> None:
-    import oauth_cli_kit
-
-    from nanobot.config import loader
-
-    proxy = "http://127.0.0.1:23458"
-
-    with monkeypatch.context() as mp:
-        mp.setattr(
-            "nanobot.config.loader.load_config",
-            lambda: Config.model_validate({"network": {"proxy": proxy}, "providers": {"openaiCodex": {"useProxy": True}}}),
-        )
-        mp.setattr(oauth_cli_kit, "get_token", lambda **_kw: (_ for _ in ()).throw(RuntimeError("no-token")))
-        captured: dict[str, object] = {}
-
-        def _fake_codex_login(*, print_fn, prompt_fn, proxy=None):
-            captured["proxy"] = proxy
-            return SimpleNamespace(access="access-token", account_id="acct-test")
-
-        mp.setattr(oauth_cli_kit, "login_oauth_interactive", _fake_codex_login)
-        result = runner.invoke(app, ["provider", "login", "openai-codex"])
-        assert result.exit_code == 0
-        assert captured["proxy"] == proxy
-
-    with monkeypatch.context() as mp:
-        config_path = tmp_path / "explicit_proxy" / "config.json"
-        config_path.parent.mkdir(parents=True, exist_ok=True)
-        config_path.write_text(json.dumps({
-            "network": {"proxy": proxy}, "providers": {"openaiCodex": {"useProxy": True}},
-        }), encoding="utf-8")
-        active_path: dict[str, Path] = {}
-        real_load_config = loader.load_config
-
-        def _fake_load_config(cfg_path: Path | None = None) -> Config:
-            path = cfg_path or active_path.get("path")
-            if path is None:
-                return Config.model_validate(
-                    {"network": {"proxy": "http://default-proxy:8080"}, "providers": {"openaiCodex": {"useProxy": True}}}
-                )
-            return real_load_config(path)
-
-        mp.setattr(loader, "set_config_path", lambda path: active_path.__setitem__("path", path))
-        mp.setattr(loader, "load_config", _fake_load_config)
-        captured = {}
-        mp.setattr(
-            oauth_cli_kit,
-            "get_token",
-            lambda *, proxy=None: captured.update(proxy=proxy) or SimpleNamespace(access="access-token", account_id="acct-test"),
-        )
-        result = runner.invoke(app, ["provider", "login", "openai-codex", "--config", str(config_path)])
-        assert result.exit_code == 0
-        assert active_path["path"] == config_path.resolve()
-        assert captured["proxy"] == proxy
-
-    with monkeypatch.context() as mp:
-        mp.setenv("CODEX_PROXY_FOR_TEST", proxy)
-        mp.setattr(
-            "nanobot.config.loader.load_config",
-            lambda: Config.model_validate(
-                {"network": {"proxy": "${CODEX_PROXY_FOR_TEST}"}, "providers": {"openaiCodex": {"useProxy": True}}}
-            ),
-        )
-        captured = {}
-        mp.setattr(
-            oauth_cli_kit,
-            "get_token",
-            lambda *, proxy=None: captured.update(proxy=proxy) or SimpleNamespace(access="access-token", account_id="acct-test"),
-        )
-        result = runner.invoke(app, ["provider", "login", "openai-codex"])
-        assert result.exit_code == 0
-        assert captured["proxy"] == proxy
-
-    with monkeypatch.context() as mp:
-        mp.setattr(
-            "nanobot.config.loader.load_config",
-            lambda: Config.model_validate({"network": {"proxy": proxy}, "providers": {"xaiGrok": {"useProxy": True}}}),
-        )
-        mp.setattr(
-            "nanobot.providers.xai_oauth.get_xai_oauth_token",
-            lambda **_kwargs: (_ for _ in ()).throw(RuntimeError("not signed in")),
-        )
-        captured = {}
-
-        def _fake_xai_login(*, print_fn, prompt_fn, proxy=None):
-            captured.update(print_fn=print_fn, prompt_fn=prompt_fn, proxy=proxy)
-            return SimpleNamespace(access="access-token", account_id="user@example.com")
-
-        mp.setattr("nanobot.providers.xai_oauth.login_xai_oauth", _fake_xai_login)
-        result = runner.invoke(app, ["provider", "login", "xai-grok"])
-        assert result.exit_code == 0
-        assert captured["proxy"] == proxy
-        assert callable(captured["print_fn"])
-        assert callable(captured["prompt_fn"])
-        assert "Hosted X Search is enabled automatically when the selected model supports it" in result.stdout
-
-
 def test_config_explicit_provider_matching_and_registry_defaults() -> None:
     for model, expected_provider in (
         ("github-copilot/gpt-5.3-codex", "github_copilot"),
@@ -897,7 +664,6 @@ def test_config_explicit_provider_matching_and_registry_defaults() -> None:
     codex_spec = find_by_name("openai_codex")
     assert codex_spec is not None
     assert codex_spec.builtin_models
-    assert provider_commands._OAUTH_PROVIDER_DEFAULT_MODELS["openai_codex"] == codex_spec.builtin_models[0].id
 
     dumped_providers = Config().model_dump(by_alias=True)["providers"]
     for oauth_key in ("openaiCodex", "xaiGrok", "githubCopilot"):
@@ -1702,18 +1468,16 @@ def test_webui_provider_setup_and_startup_errors(monkeypatch, tmp_path: Path) ->
             assert first.exit_code == 0
             assert config_file.exists()
             assert seen["start_options"].config_path == str(config_file.resolve(strict=False))
-            assert "Choose a provider and model:\nWebUI Settings → Models." in first.stdout
-            assert "anthropic" not in first.stdout.lower()
+            assert "WebUI ready" in first.stdout
+            assert "Choose a provider and model" not in first.stdout
             assert "Model setup is incomplete" not in first.stdout
-            assert first.stdout.index("WebUI ready") < first.stdout.index("Next step")
 
             saved_config = json.loads(config_file.read_text(encoding="utf-8"))
             seen.clear()
             resumed = runner.invoke(app, [*args, *resume_args, "--no-open"])
             assert resumed.exit_code == 0, resumed.stdout
             assert seen["start_options"].config_path == str(config_file.resolve(strict=False))
-            assert "Choose a provider and model:\nWebUI Settings → Models." in resumed.stdout
-            assert "anthropic" not in resumed.stdout.lower()
+            assert "Choose a provider and model" not in resumed.stdout
             assert "Model setup is incomplete" not in resumed.stdout
             assert json.loads(config_file.read_text(encoding="utf-8")) == saved_config
             assert saved_config["channels"]["websocket"]["host"] == "127.0.0.1"

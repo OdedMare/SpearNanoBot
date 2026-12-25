@@ -1817,6 +1817,16 @@
       "signOutConfirmDescription": "Kredensial OAuth tersimpan untuk {{provider}} akan dicabut. Anda harus masuk lagi untuk menggunakan model dari penyedia ini.",
       "signingOut": "Sedang keluar"
     },
+    "skillhub": {
+      "description": "Hubungkan server SkillHub organisasi Anda untuk menelusuri dan memasang skill.",
+      "connect": "Hubungkan",
+      "edit": "Pengaturan koneksi",
+      "url": "Alamat server",
+      "token": "Token akses (opsional)",
+      "tokenHelp": "Hanya diperlukan untuk skill tim atau pribadi. Kosongkan untuk mempertahankan token tersimpan.",
+      "save": "Simpan",
+      "empty": "Server ini belum memiliki skill."
+    },
     "skills": {
       "views": "Tampilan keterampilan",
       "installedTab": "Terpasang",

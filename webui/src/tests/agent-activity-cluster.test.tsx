@@ -2251,8 +2251,6 @@ describe("AgentActivityCluster", () => {
         />,
       );
 
-      const favicon = screen.getByTestId("activity-web-favicon-auth0.com");
-      expect(favicon).toHaveAttribute("src", expect.stringContaining("auth0.com"));
       expect(screen.getByTestId("latest-activity-wheel")).toHaveTextContent(
         "Readingauth0.com/blog/jwt-security-best-practices",
       );
@@ -2280,7 +2278,6 @@ describe("AgentActivityCluster", () => {
         />,
       );
 
-      expect(screen.getByTestId("activity-web-favicon-auth0.com")).toBeInTheDocument();
       openLiveActivity(/^Reading page/);
       const link = screen.getByRole("link", { name: "auth0.com/blog/jwt-security-best-practices" });
       expect(link.closest('[data-testid="activity-line"]')).toHaveTextContent("Reading");
@@ -2339,7 +2336,6 @@ describe("AgentActivityCluster", () => {
         />,
       );
 
-      expect(screen.queryByTestId("activity-web-favicon-localhost")).not.toBeInTheDocument();
       expect(screen.getByTestId("latest-activity-wheel")).toHaveTextContent("Reading Private address");
       expect(screen.queryByText("http://localhost:3000/dashboard")).not.toBeInTheDocument();
       openLiveActivity(/^Reading page/);

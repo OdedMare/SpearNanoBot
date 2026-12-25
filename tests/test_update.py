@@ -10,12 +10,9 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
-import typer
 from packaging.version import Version
-from typer.testing import CliRunner
 
 from nanobot import update
-from nanobot.cli.update import update as update_command
 from nanobot.installation_lock import installation_access, installation_id, pending_update_path
 from nanobot.optional_features import install_packages
 
@@ -305,27 +302,6 @@ def test_installer_bootstrap_and_dependency_preservation(monkeypatch: pytest.Mon
     assert command[:4] == [sys.executable, "-m", "pip", "install"]
     assert command[command.index("--upgrade-strategy") + 1] == "only-if-needed"
     assert "--force-reinstall" not in command
-
-
-def test_cli_update_check_and_dev_flags(monkeypatch: pytest.MonkeyPatch) -> None:
-    app = typer.Typer()
-    app.command()(update_command)
-
-    with monkeypatch.context() as mp:
-        mp.setattr(update, "latest_release", lambda: "9.0.0")
-        install = Mock()
-        mp.setattr(update, "update_installation", install)
-        result = CliRunner().invoke(app, ["--check"])
-        assert result.exit_code == 0
-        assert "Latest release: 9.0.0" in result.stdout
-        install.assert_not_called()
-
-    for flag in ("--dev", "--update-dev"):
-        with monkeypatch.context() as mp:
-            install = Mock(return_value={"version": "0.3.5", "requires_restart": True})
-            mp.setattr(update, "update_installation", install)
-            assert CliRunner().invoke(app, [flag]).exit_code == 0, flag
-            assert install.call_args.kwargs["dev"] is True
 
 
 def test_windows_launcher_backup_restore_and_recovery(

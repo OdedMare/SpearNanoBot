@@ -209,7 +209,6 @@ def test_security_and_webui_tool_config_defaults_aliases_and_ssrf_reset(tmp_path
         ["status"],
         ["onboard", "--refresh"],
         ["plugins", "list"],
-        ["provider", "logout", "xai-grok"],
     ],
 )
 def test_missing_retained_config_is_not_recreated(command, tmp_path):
@@ -288,7 +287,7 @@ def test_missing_saved_config_does_not_block_management_or_explicit_webui_setup(
     assert binding.read_text() == saved
 
 
-def test_plugins_provider_and_onboard_respect_remembered_home_selectors(tmp_path, monkeypatch):
+def test_plugins_and_onboard_respect_remembered_home_selectors(tmp_path, monkeypatch):
     import shlex
 
     from nanobot.channels.plugin import ChannelPlugin
@@ -310,12 +309,6 @@ def test_plugins_provider_and_onboard_respect_remembered_home_selectors(tmp_path
     plugins_result = _invoke(selected, "plugins", "list")
     assert plugins_result.exit_code == 0, plugins_result.output
     assert "yes" in plugins_result.output
-    assert not (selected / "config.json").exists()
-
-    monkeypatch.setattr("nanobot.cli.provider._LOGIN_HANDLERS", {"xai_grok": lambda: None})
-    provider_result = _invoke(selected, "provider", "login", "xai-grok", "--set-main")
-    assert provider_result.exit_code == 0, provider_result.output
-    assert json.loads(external.read_text(encoding="utf-8"))["agents"]["defaults"]["provider"] == "xai_grok"
     assert not (selected / "config.json").exists()
 
     onboard_result = _invoke(selected, "onboard", "--refresh")

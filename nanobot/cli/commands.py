@@ -40,7 +40,6 @@ from nanobot.cli.agent import agent  # noqa: E402
 from nanobot.cli.gateway import create_gateway_app  # noqa: E402
 from nanobot.cli.log_control import _set_nanobot_logs  # noqa: E402
 from nanobot.cli.process_identity import set_cli_process_identity  # noqa: E402
-from nanobot.cli.provider import provider_app  # noqa: E402
 from nanobot.cli.runtime_config import (  # noqa: E402
     _load_inspection_config,
     _load_runtime_config,
@@ -50,7 +49,6 @@ from nanobot.cli.runtime_config import (  # noqa: E402
     _provider_setup_error,
     resolve_launch_selectors,
 )
-from nanobot.cli.update import update  # noqa: E402
 from nanobot.cli.webui import webui  # noqa: E402
 from nanobot.cli.webui_support import (  # noqa: E402
     _prepare_webui_bundle_for_gateway,
@@ -106,7 +104,6 @@ app = typer.Typer(
 )
 
 console = Console()
-app.command()(update)
 
 from nanobot.cli.remote import app as remote_app  # noqa: E402
 
@@ -622,7 +619,7 @@ def status(
     if config_path.exists():
         from nanobot.config.errors import ConfigLoadError
         from nanobot.config.loader import resolve_config_env_vars, resolve_env_refs
-        from nanobot.providers.registry import PROVIDERS
+        from nanobot.providers.registry import OFFLINE_PROVIDERS, PROVIDERS
 
         _model, _preset_tag = _model_display(loaded)
         console.print(f"Model: {_model}{_preset_tag}")
@@ -647,6 +644,8 @@ def status(
                 console.print("Agent: [green]✓ provider/model configuration is ready[/green]")
 
         for spec in PROVIDERS:
+            if spec.name not in OFFLINE_PROVIDERS:
+                continue
             p = getattr(loaded.providers, spec.name, None)
             if p is None:
                 continue
@@ -679,7 +678,6 @@ def status(
         _print_model_setup_steps(config_path)
 
 
-app.add_typer(provider_app, name="provider")
 
 
 if __name__ == "__main__":

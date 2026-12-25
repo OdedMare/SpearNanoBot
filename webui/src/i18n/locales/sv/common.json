@@ -1817,6 +1817,16 @@
       "signOutConfirmDescription": "Sparade OAuth-uppgifter för {{provider}} kommer att återkallas. Du måste logga in igen för att använda modeller från den här leverantören.",
       "signingOut": "Loggar ut"
     },
+    "skillhub": {
+      "description": "Anslut organisationens SkillHub-server för att bläddra bland och installera färdigheter.",
+      "connect": "Anslut",
+      "edit": "Anslutningsinställningar",
+      "url": "Serveradress",
+      "token": "Åtkomsttoken (valfritt)",
+      "tokenHelp": "Behövs bara för teamets eller privata färdigheter. Lämna tomt för att behålla sparad token.",
+      "save": "Spara",
+      "empty": "Servern har inga färdigheter ännu."
+    },
     "skills": {
       "views": "Färdighetsvyer",
       "installedTab": "Installerade",

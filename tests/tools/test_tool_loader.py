@@ -74,7 +74,7 @@ def test_tool_discovery_and_loader_wiring(tmp_path):
 
     manager = ExecSessionManager()
     ctx = ToolContext(
-        config=ToolsConfig(),
+        config=ToolsConfig(exec=ExecToolConfig(enable=True)),
         workspace=str(tmp_path),
         bus=None,
         cron_service=None,
@@ -100,7 +100,7 @@ def test_tool_discovery_and_loader_wiring(tmp_path):
     assert "read_file" not in reg_custom_names
 
     mock_config = MagicMock()
-    mock_config.exec = ExecToolConfig(max_runtime=60)
+    mock_config.exec = ExecToolConfig(enable=True, max_runtime=60)
     mock_config.restrict_to_workspace = False
     mock_config.web.enable = True
     mock_config.web.search = MagicMock()

@@ -1,16 +1,10 @@
-import type { AutomationsPayload, MarketplaceSkillSummary, SettingsPayload } from "./types";
+import type { AutomationsPayload, SettingsPayload } from "./types";
 
 interface SettingsRevisits {
   usage?: {
     day: string;
     timeZone?: string;
     data: NonNullable<SettingsPayload["usage"]>;
-    expires: number;
-  };
-  marketplace?: {
-    inventory: string;
-    skills: MarketplaceSkillSummary[];
-    trends: Record<string, number[]>;
     expires: number;
   };
   automations?: { data: AutomationsPayload; expires: number };
@@ -37,6 +31,5 @@ export function expireSettingsRevisits(client: object) {
   const entry = visits.get(client);
   if (!entry) return;
   if (entry.usage) entry.usage.expires = 0;
-  if (entry.marketplace) entry.marketplace.expires = 0;
   if (entry.automations) entry.automations.expires = 0;
 }

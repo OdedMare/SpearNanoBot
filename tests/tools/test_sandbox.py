@@ -308,7 +308,7 @@ async def test_sandbox_settings_validation_and_non_launching_states(tmp_path, mo
     async def unexpected(*args, **kwargs):
         pytest.fail("non-runnable sandbox must not start a process")
 
-    for settings, expected_state in (({"enable": False}, "disabled"), ({}, "off")):
+    for settings, expected_state in (({"enable": False}, "disabled"), ({"enable": True}, "off")):
         with monkeypatch.context() as mp:
             mp.setattr("asyncio.create_subprocess_exec", unexpected)
             assert (await check_sandbox(ExecToolConfig(**settings), tmp_path))["state"] == expected_state
@@ -321,7 +321,7 @@ async def test_sandbox_settings_validation_and_non_launching_states(tmp_path, mo
         with monkeypatch.context() as mp:
             mp.setattr(sys, "platform", platform)
             mp.setattr(asyncio, "create_subprocess_exec", unexpected)
-            status = await check_sandbox(ExecToolConfig(sandbox=backend), tmp_path)
+            status = await check_sandbox(ExecToolConfig(enable=True, sandbox=backend), tmp_path)
             assert status["state"] == "unsupported", f"platform={platform}, backend={backend}"
             assert status["supported_backend"] == supported, f"platform={platform}, backend={backend}"
 
@@ -329,17 +329,17 @@ async def test_sandbox_settings_validation_and_non_launching_states(tmp_path, mo
         mp.setattr(sys, "platform", "linux")
         mp.delenv("SANDBOX_TEST_MISSING_LAUNCHER", raising=False)
         mp.setattr(asyncio, "create_subprocess_exec", unexpected)
-        config = ExecToolConfig(sandbox="bwrap", sandbox_launcher="${SANDBOX_TEST_MISSING_LAUNCHER}")
+        config = ExecToolConfig(enable=True, sandbox="bwrap", sandbox_launcher="${SANDBOX_TEST_MISSING_LAUNCHER}")
         status = await check_sandbox(config, tmp_path)
         assert status["state"] == "unavailable"
         assert status["reason"] == "path_unavailable"
         assert status["launcher"] is None
 
-    rev_config = ExecToolConfig(sandbox="bwrap")
+    rev_config = ExecToolConfig(enable=True, sandbox="bwrap")
     before = sandbox_settings_status(rev_config, tmp_path)["revision"]
     rev_config.sandbox_rw_binds = ["/opt/agent-cache"]
     assert sandbox_settings_status(rev_config, tmp_path)["revision"] != before
-    assert sandbox_settings_status(ExecToolConfig(sandbox="bwrap"), tmp_path / "other")["revision"] != before
+    assert sandbox_settings_status(ExecToolConfig(enable=True, sandbox="bwrap"), tmp_path / "other")["revision"] != before
 
 
 @pytest.mark.asyncio
@@ -367,7 +367,7 @@ async def test_posix_launcher_resolution_and_rejection(tmp_path, monkeypatch):
         result = await tool.execute(command="printf ran > command-ran")
         assert "sandbox launcher not found: bwrap" in result
         assert isinstance(result, ToolResult) and result.error_code == "sandbox_launcher_missing"
-        status = await check_sandbox(ExecToolConfig(sandbox="bwrap"), workspace)
+        status = await check_sandbox(ExecToolConfig(enable=True, sandbox="bwrap"), workspace)
         assert status["state"] == "unavailable"
         assert status["reason"] == "launcher_missing"
         assert not (workspace / "launcher-ran").exists()
@@ -383,7 +383,7 @@ async def test_posix_launcher_resolution_and_rejection(tmp_path, monkeypatch):
         marker = case_dir / "launcher-ran"
         launcher.write_text(f"#!/bin/sh\ntouch {marker}\n")
         launcher.chmod(0o755)
-        config = ExecToolConfig(sandbox="bwrap", sandbox_launcher=str(launcher))
+        config = ExecToolConfig(enable=True, sandbox="bwrap", sandbox_launcher=str(launcher))
         tool = ExecTool(working_dir=str(workspace), sandbox="bwrap", sandbox_launcher=str(launcher))
         response = await tool.execute(command="echo command-ran", shell="/bin/sh", login=True)
         assert "sandbox launcher rejected" in response, f"location={location}"
@@ -420,7 +420,7 @@ async def test_native_probe_checks_isolation_without_touching_workspace(tmp_path
         with monkeypatch.context() as mp:
             case_dir = tmp_path / f"env_refs_{int(env_refs)}"
             case_dir.mkdir()
-            config = ExecToolConfig(sandbox=backend)
+            config = ExecToolConfig(enable=True, sandbox=backend)
             status = sandbox_settings_status(config, case_dir)
             if status["state"] == "unavailable":
                 pytest.skip("native sandbox launcher is not installed")
@@ -532,7 +532,7 @@ async def test_posix_launch_error_classification_and_probe_reaping(tmp_path, mon
             mp.setattr("nanobot.agent.tools.sandbox_check._PROBE_TIMEOUT_S", 0.01)
             mp.setattr(asyncio, "create_subprocess_exec", spawn)
             mp.setattr(os, "killpg", kill)
-            task = asyncio.create_task(check_sandbox(ExecToolConfig(sandbox="bwrap"), case_dir))
+            task = asyncio.create_task(check_sandbox(ExecToolConfig(enable=True, sandbox="bwrap"), case_dir))
             await asyncio.wait_for(started.wait(), 1)
             if finish == "cancel":
                 task.cancel()

@@ -28,7 +28,6 @@ import { SearchMark, SearchSummary } from "@/components/ui/search";
 import { ExpandableText } from "@/components/ui/expandable-text";
 import { CatalogAnimatedBody, CatalogControls, CatalogFilter, CatalogToolbar } from "@/components/settings/shared/CatalogToolbar";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { MarketplaceProviderFilter, SkillsMarketplace } from "@/components/settings/SkillsMarketplace";
 import { CatalogSkeleton } from "@/components/settings/shared/CatalogSkeleton";
 import { SkeletonStatus } from "@/components/settings/shared/SkeletonStatus";
 import { Input } from "@/components/ui/input";
@@ -36,22 +35,18 @@ import { LocalToastViewport, PersistentToast, ToastViewport, useToast } from "@/
 import { ToggleButton, ToggleButtonSkeleton } from "@/components/ui/toggle-button";
 import { deleteSkill, fetchSkillDetail, updateSkillEnabled } from "@/lib/api";
 import { notifySkillsChanged, requestSkillsRefresh } from "@/lib/skill-events";
-import type { MarketplaceProvider, SkillDetail, SkillSummary } from "@/lib/types";
+import type { SkillDetail, SkillSummary } from "@/lib/types";
 import { Scrollbar } from "@/components/ui/scrollbar";
 import { cn } from "@/lib/utils";
 import { useClient } from "@/providers/ClientProvider";
 
 export function useSkillsCatalogSearch() {
   const { t } = useTranslation();
-  const [view, setView] = useState<"installed" | "discover">("installed");
-  const [installedQuery, setInstalledQuery] = useState("");
-  const [marketplaceQuery, setMarketplaceQuery] = useState("");
-  const clear = () => (view === "installed" ? setInstalledQuery : setMarketplaceQuery)("");
-  return { view, setView, clear, search: {
-    value: view === "installed" ? installedQuery : marketplaceQuery,
-    onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
-      (view === "installed" ? setInstalledQuery : setMarketplaceQuery)(event.target.value),
-    placeholder: t(view === "installed" ? "settings.skills.searchInstalled" : "settings.skills.marketplaceSearchPlaceholder"),
+  const [query, setQuery] = useState("");
+  return { clear: () => setQuery(""), search: {
+    value: query,
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
+    placeholder: t("settings.skills.searchInstalled"),
   } };
 }
 
@@ -86,7 +81,7 @@ export function SkillsCatalogPage({ skills: confirmedSkills, loading = false, er
     if (showToast) showToast({ tone: "error", message });
     else setFallbackActionError(message);
   }, [showToast]);
-  const { view, setView, search } = searchState;
+  const { search } = searchState;
   const [selectedSkill, setSelectedSkill] = useState<SkillSummary | null>(null);
   const [pending, setPending] = useState<Record<string, boolean | "remove">>({});
   const patchSkill = (name: string, change?: boolean | "remove") => setPending(previous => {
@@ -99,12 +94,10 @@ export function SkillsCatalogPage({ skills: confirmedSkills, loading = false, er
     const value = pending[skill.name];
     return value === "remove" ? [] : typeof value === "boolean" ? { ...skill, enabled: value } : skill;
   });
-  const [installingSkill, setInstallingSkill] = useState("");
-  const [marketplaceProvider, setMarketplaceProvider] = useState<MarketplaceProvider>("all");
   const [installedFilter, setInstalledFilter] = useState<"all" | "enabled" | "disabled">(
     "all",
   );
-  const normalizedQuery = view === "installed" ? search.value.trim().toLowerCase() : "";
+  const normalizedQuery = search.value.trim().toLowerCase();
   const filteredSkills = skills.filter((skill) => {
     const enabled = skill.enabled !== false;
     if (installedFilter === "enabled" && !enabled) return false;
@@ -140,13 +133,7 @@ export function SkillsCatalogPage({ skills: confirmedSkills, loading = false, er
     <div className="catalog-section">
       <CatalogToolbar search={toolbarSearch ?? (showSearch ? { ...search, onClear: searchState.clear } : undefined)}>
         <CatalogControls>
-          <CatalogFilter label={t("settings.skills.views")} value={view} onChange={setView}
-            options={[
-              { value: "installed", label: t("settings.skills.installedTab") },
-              { value: "discover", label: t("settings.skills.discoverTab") },
-            ]} />
-          {view === "installed" ? (
-            <CatalogFilter label={t("settings.apps.statusFilter")} value={installedFilter} onChange={setInstalledFilter}
+          <CatalogFilter label={t("settings.apps.statusFilter")} value={installedFilter} onChange={setInstalledFilter}
               options={([
                 ["all", t("settings.skills.filterAll"), skills.length],
                 ["enabled", t("settings.skills.filterEnabled"), skills.length - disabledCount],
@@ -155,12 +142,9 @@ export function SkillsCatalogPage({ skills: confirmedSkills, loading = false, er
                 value,
                 label: <><span>{label}</span><span className="tabular-nums opacity-65">{loading || error ? "-" : count}</span></>,
               }))} />
-          ) : <MarketplaceProviderFilter value={marketplaceProvider} onChange={setMarketplaceProvider} />}
         </CatalogControls>
       </CatalogToolbar>
       <CatalogAnimatedBody>
-        <BlurMorph contentKey={view} variant="block">
-          {view === "installed" ? (
             <section className="overflow-hidden rounded-panel bg-settings-surface pt-3">
               <SearchSummary query={normalizedQuery} count={filteredSkills.length} pending={loading || error || searchPending} />
               {loading ? (
@@ -202,21 +186,10 @@ export function SkillsCatalogPage({ skills: confirmedSkills, loading = false, er
                   <p>{t(skills.length ? "settings.skills.noMatching" : "settings.skills.empty")}</p>
                   <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                     {installedFilter !== "all" && <Button variant="ghost" onClick={() => setInstalledFilter("all")}>{t("common.clearFilter")}</Button>}
-                    <Button variant="ghost" onClick={() => setView("discover")}>{t("settings.skills.discoverTab")}</Button>
                   </div>
                 </div>
               )}
             </section>
-          ) : (
-            <SkillsMarketplace
-              query={search.value}
-              provider={marketplaceProvider}
-              installedSkills={skills}
-              installing={installingSkill}
-              onInstallingChange={setInstallingSkill}
-            />
-          )}
-        </BlurMorph>
       </CatalogAnimatedBody>
 
       {!showToast && fallbackActionError ? (

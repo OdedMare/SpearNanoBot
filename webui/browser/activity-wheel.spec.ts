@@ -1,16 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 const wheelPath = "/browser/fixture.html?case=activity-wheel";
 const trajectoryUrl = "/browser/fixture.html?case=trajectory-growth";
 const tile = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#171717"/><circle cx="16" cy="16" r="10" fill="white"/></svg>';
 const mark = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="12" fill="#E87D0D"/></svg>';
-
-async function stubFavicon(page: Page) {
-  await page.route(/https:\/\/favicon\.im\//, (route) => route.fulfill({
-    contentType: "image/svg+xml",
-    body: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" rx="3" fill="#17624c"/></svg>',
-  }));
-}
 
 test("activity wheel, logos, trajectory growth, and exec session behaviors", async ({ context }) => {
   test.setTimeout(120_000);
@@ -18,7 +11,6 @@ test("activity wheel, logos, trajectory growth, and exec session behaviors", asy
   {
     const page = await context.newPage();
     try {
-      await stubFavicon(page);
       await page.goto(wheelPath);
       await page.getByRole("main").waitFor();
       const toggle = page.locator("button[data-thread-disclosure]");
@@ -51,7 +43,7 @@ test("activity wheel, logos, trajectory growth, and exec session behaviors", asy
           await new Promise(requestAnimationFrame);
           const rows = element.querySelectorAll<HTMLElement>('[data-testid="activity-step"]');
           const incoming = rows[1];
-          if (!incoming?.querySelector("img")) continue;
+          if (!incoming?.querySelector("svg")) continue;
           const top = incoming.parentElement!.getBoundingClientRect().top - element.getBoundingClientRect().top;
           if (top > 1 && top < element.clientHeight) {
             return {
@@ -66,7 +58,7 @@ test("activity wheel, logos, trajectory growth, and exec session behaviors", asy
       expect(motion!.gap).toBeCloseTo(motion!.height, 0);
       await expect(wheel.getByTestId("activity-step")).toHaveCount(1);
       await expect(wheel).toContainText("Planning an overnight rail trip");
-      await expect(wheel.locator("img")).toHaveJSProperty("complete", true);
+      await expect(wheel.locator("img")).toHaveCount(0);
       expect((await toggle.boundingBox())!.height).toBe(height);
 
       await page.getByRole("button", { name: "快速播放" }).click();
@@ -91,7 +83,6 @@ test("activity wheel, logos, trajectory growth, and exec session behaviors", asy
   {
     const page = await context.newPage();
     try {
-      await stubFavicon(page);
       await page.setViewportSize({ width: 360, height: 740 });
       await page.goto(wheelPath);
       await page.getByRole("main").waitFor();
@@ -144,7 +135,6 @@ test("activity wheel, logos, trajectory growth, and exec session behaviors", asy
   {
     const page = await context.newPage();
     try {
-      await stubFavicon(page);
       await page.goto(wheelPath);
       await page.getByRole("main").waitFor();
       for (const width of [960, 360]) {
@@ -183,8 +173,8 @@ test("activity wheel, logos, trajectory growth, and exec session behaviors", asy
           localStorage.setItem("nanobot.locale", "en");
         }
       });
-      await page.route("https://activity.example/mark.svg", route => route.fulfill({ contentType: "image/svg+xml", body: tile }));
-      await page.route("https://cdn.simpleicons.org/blender", route => route.fulfill({ contentType: "image/svg+xml", body: mark }));
+      await page.route("**/logos/linear.svg", route => route.fulfill({ contentType: "image/svg+xml", body: tile }));
+      await page.route("**/logos/blender.svg", route => route.fulfill({ contentType: "image/svg+xml", body: mark }));
       await page.route("**/api/**", route => route.fulfill({ json: {} }));
       await page.setViewportSize({ width: 1280, height: 700 });
       await page.goto("/browser/fixture.html?case=activity-logos");
@@ -232,7 +222,7 @@ test("activity wheel, logos, trajectory growth, and exec session behaviors", asy
         }
       }
 
-      await page.route("https://activity.example/missing.svg", route => route.fulfill({ status: 404, body: "" }));
+      await page.route("**/logos/missing.svg", route => route.fulfill({ status: 404, body: "" }));
       await page.setViewportSize({ width: 1280, height: 700 });
       await page.goto("/browser/fixture.html?case=activity-logos&fallback");
       for (const dark of [false, true]) {
@@ -392,7 +382,6 @@ test("activity wheel, logos, trajectory growth, and exec session behaviors", asy
   {
     const page = await context.newPage();
     try {
-      await stubFavicon(page);
       await page.setViewportSize({ width: 960, height: 740 });
       const start = new Date("2026-01-01T00:00:00Z");
       await page.clock.install({ time: start });

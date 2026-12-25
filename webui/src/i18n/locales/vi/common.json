@@ -1817,6 +1817,16 @@
       "signOutConfirmDescription": "Thông tin xác thực OAuth đã lưu cho {{provider}} sẽ bị thu hồi. Bạn sẽ cần đăng nhập lại để sử dụng các mô hình từ nhà cung cấp này.",
       "signingOut": "Đang đăng xuất"
     },
+    "skillhub": {
+      "description": "Kết nối máy chủ SkillHub của tổ chức để duyệt và cài đặt kỹ năng.",
+      "connect": "Kết nối",
+      "edit": "Cài đặt kết nối",
+      "url": "Địa chỉ máy chủ",
+      "token": "Mã truy cập (không bắt buộc)",
+      "tokenHelp": "Chỉ cần cho kỹ năng của nhóm hoặc riêng tư. Để trống để giữ mã đã lưu.",
+      "save": "Lưu",
+      "empty": "Máy chủ này chưa có kỹ năng nào."
+    },
     "skills": {
       "views": "Chế độ xem kỹ năng",
       "installedTab": "Đã cài đặt",

@@ -107,7 +107,7 @@ test("loads visible brand icons, caches/refreshes catalogs, reveals hidden MCP t
       await expect(page.getByRole("heading", { name: "Fixture CLI", exact: true })).toBeVisible();
       await expect(page.getByRole("switch", { name: "Ready only" })).toBeChecked();
       await expect(page.getByRole("heading", { name: "Fixture plugin", exact: true })).toHaveCount(0);
-      await selectToolType(page, "CLI Apps");
+      await selectToolType(page, "All");
       await expect(page.getByRole("heading", { name: "Fixture CLI", exact: true })).toBeVisible();
       await expect(page.getByRole("heading", { name: "Fixture plugin", exact: true })).toHaveCount(0);
       await selectToolType(page, "Agent Plugins");
@@ -132,7 +132,7 @@ test("loads visible brand icons, caches/refreshes catalogs, reveals hidden MCP t
       await expect(page.getByRole("status", { name: "Loading apps…", exact: true })).toHaveCount(0);
       release();
       await expect(page.getByRole("heading", { name: "Updated plugin", exact: true })).toBeVisible();
-      await selectToolType(page, "CLI Apps");
+      await selectToolType(page, "All");
       await expect(page.getByRole("heading", { name: "Updated CLI", exact: true })).toBeVisible();
     } finally {
       await page.close();
@@ -228,7 +228,6 @@ test("keeps Apps section controls usable on narrow screens across supported loca
       await page.route("**/api/settings/cli-apps", route => route.fulfill({ json: { apps: [], installed_count: 0 } }));
       await page.route("**/api/settings/mcp-presets", route => route.fulfill({ json: { presets: [], installed_count: 0 } }));
       await page.route("**/api/settings/nanobot-features", route => route.fulfill({ json: { features: [], enabled_count: 0 } }));
-      await page.route("**/api/webui/skills/trending?**", route => route.fulfill({ json: { skills: [] } }));
       const controls = page.locator(".catalog-controls");
       async function expectControlsFit(count: number) {
         const targets = page.locator(".catalog-tabs > button, .catalog-controls label");
@@ -253,14 +252,14 @@ test("keeps Apps section controls usable on narrow screens across supported loca
         await sections.nth(0).click();
         const types = page.getByRole("radiogroup").getByRole("radio");
         const status = controls.getByRole("switch");
-        await expect(types).toHaveCount(4);
+        await expect(types).toHaveCount(3);
         if (await status.isChecked()) await status.click();
         await expect(status).not.toBeChecked();
-        await expectControlsFit(7);
-        const cli = types.nth(1);
-        await cli.locator("..").click();
-        await expect(cli).toBeChecked();
-        await expect(cli).toBeFocused();
+        await expectControlsFit(6);
+        const plugins = types.nth(1);
+        await plugins.locator("..").click();
+        await expect(plugins).toBeChecked();
+        await expect(plugins).toBeFocused();
         await page.keyboard.press(locale === "he" ? "ArrowLeft" : "ArrowRight");
         await expect(types.nth(2)).toBeChecked();
         await expect(types.nth(2)).toBeFocused();
@@ -273,15 +272,7 @@ test("keeps Apps section controls usable on narrow screens across supported loca
         await expect(status).toBeFocused();
 
         await sections.nth(1).click();
-        const installedRadio = controls.getByRole("radio").nth(0);
-        if (!await installedRadio.isChecked()) await installedRadio.locator("..").click();
-        await expectControlsFit(7);
-        const marketplace = controls.getByRole("radio").nth(1);
-        await marketplace.locator("..").click();
-        await expect(marketplace).toBeFocused();
-        await expect(marketplace).toBeChecked();
-        await expectControlsFit(7);
-
+        await expect(controls.getByRole("radio")).toHaveCount(0);
       }
       await setLocale(page, "en");
     } finally {
@@ -295,7 +286,6 @@ test("keeps Apps section controls usable on narrow screens across supported loca
       await page.route("**/api/settings/cli-apps", route => route.fulfill({ json: { apps: [], installed_count: 0 } }));
       await page.route("**/api/settings/mcp-presets", route => route.fulfill({ json: { presets: [], installed_count: 0 } }));
       await page.route("**/api/settings/nanobot-features", route => route.fulfill({ json: { features: [], enabled_count: 0 } }));
-      await page.route("**/api/webui/skills/trending?**", route => route.fulfill({ json: { skills: [] } }));
       await page.goto("/browser/fixture.html?case=tools-catalog&lang=en");
       const sections = page.getByRole("group", { name: "Apps" });
       const selected = sections.getByRole("button", { pressed: true });

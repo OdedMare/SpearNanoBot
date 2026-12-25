@@ -1817,6 +1817,16 @@
       "signOutConfirmDescription": "As credenciais OAuth salvas de {{provider}} serão revogadas. Você precisará entrar novamente para usar os modelos deste provedor.",
       "signingOut": "Saindo"
     },
+    "skillhub": {
+      "description": "Conecte o servidor SkillHub da sua organização para explorar e instalar skills.",
+      "connect": "Conectar",
+      "edit": "Configurações de conexão",
+      "url": "Endereço do servidor",
+      "token": "Token de acesso (opcional)",
+      "tokenHelp": "Necessário apenas para skills privadas ou de equipe. Deixe em branco para manter o token salvo.",
+      "save": "Salvar",
+      "empty": "Este servidor ainda não tem skills."
+    },
     "skills": {
       "views": "Visualizações de habilidades",
       "installedTab": "Instaladas",

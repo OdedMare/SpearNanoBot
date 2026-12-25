@@ -1587,6 +1587,7 @@ def test_settings_payload_transcription_providers(
 ) -> None:
     with monkeypatch.context() as mp:
         config = Config()
+        config.transcription.enabled = True
         config.channels.transcription_provider = "openai"
         config.channels.transcription_language = "en"
         config.providers.openai.api_key = "sk-test"

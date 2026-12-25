@@ -16,6 +16,7 @@ from nanobot.agent.tools.mcp_metadata import MCPServerInfo
 from nanobot.agent.tools.registry import ToolRegistry
 from nanobot.agent.tools.tool_search import mcp_server_directory, tool_view
 from nanobot.bus.queue import MessageBus
+from nanobot.config.schema import ToolsConfig
 from nanobot.providers.base import LLMProvider, LLMResponse, ToolCallRequest
 from nanobot.session.manager import SessionPolicy
 from nanobot.utils.llm_runtime import LLMRuntime
@@ -87,6 +88,7 @@ async def _catalog_run(tmp_path, *responses):
     loop = make_agent_loop(
         bus=MessageBus(), provider=provider, workspace=tmp_path,
         context_window_tokens=128_000,
+        tools_config=ToolsConfig.model_validate({"web": {"enable": True}}),
     )
     async with aclosing(loop):
         client = AsyncMock(spec=ClientSession)

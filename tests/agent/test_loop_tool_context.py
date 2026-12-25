@@ -32,7 +32,7 @@ from nanobot.agent.web_runtime import apply_web_fields
 from nanobot.bus.events import InboundMessage
 from nanobot.bus.queue import MessageBus
 from nanobot.config.loader import load_config, save_config, set_config_path
-from nanobot.config.schema import Config
+from nanobot.config.schema import Config, ToolsConfig
 from nanobot.cron.service import CronService
 from nanobot.providers.base import LLMResponse, ToolCallRequest
 from nanobot.providers.image_generation import GeneratedImageResponse
@@ -389,10 +389,12 @@ def test_agent_loops_do_not_share_exec_session_managers(tmp_path):
     loop_a = make_agent_loop(
         bus=MessageBus(), provider=_prov(), workspace=tmp_path / "a",
         model="test-model", context_window_tokens=4096,
+        tools_config=ToolsConfig.model_validate({"exec": {"enable": True}}),
     )
     loop_b = make_agent_loop(
         bus=MessageBus(), provider=_prov(), workspace=tmp_path / "b",
         model="test-model", context_window_tokens=4096,
+        tools_config=ToolsConfig.model_validate({"exec": {"enable": True}}),
     )
 
     exec_a = loop_a.tools.get("exec")
@@ -459,6 +461,7 @@ async def test_gateway_settings_reach_main_runs_without_retroactive_limits(loop_
 @pytest.mark.asyncio
 async def test_web_changes_replace_selected_tools_and_defer_pending_proxy(loop_factory, tmp_path, monkeypatch):
     active = Config()
+    active.tools.web.enable = True
     agent = loop_factory(tools_config=active.tools, network_config=active.network)
     path = tmp_path / "custom.json"
     active.network.proxy = "http://active.invalid:2345"

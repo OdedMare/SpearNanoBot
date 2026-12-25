@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { PointerEventsCheckLevel } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { RUNTIME_CONFIG_FIELDS, RUNTIME_CONFIG_GROUPS } from "@/components/settings/system/runtime-config-fields";
+import { RUNTIME_CONFIG_FIELDS } from "@/components/settings/system/runtime-config-fields";
 import runtimeConfigKeys from "../../../tests/webui/fixtures/runtime-config-keys.json";
 import { TimezonePicker } from "@/components/settings/shared/TimezonePicker";
 import type { SettingsPayload } from "@/lib/types";
@@ -40,27 +40,13 @@ function resetSubtest() {
 describe("Runtime configuration settings", () => {
   installSettingsViewTestHooks();
 
-  it("covers the wire-key catalog, places controls on feature pages, keeps permissions when tools are disabled, and saves Langfuse independently", async () => {
+  it("covers the wire-key catalog, places controls on feature pages, and keeps permissions when tools are disabled", async () => {
     const paths = RUNTIME_CONFIG_FIELDS.map((field) => field.path);
     expect(new Set(paths).size).toBe(paths.length);
-    const visibilityOnly = "tools.cli_apps.enable";
-    expect(RUNTIME_CONFIG_GROUPS.find((group) => group.id === "cli")?.enabledBy).toBe(visibilityOnly);
-    expect([...paths, visibilityOnly].sort()).toEqual([...runtimeConfigKeys].sort());
-
-    const langfusePayload = runtimeSettings();
-    langfusePayload.runtime_config["agents.defaults.langfuse_enabled"] = true;
-    requestMutationMock.mockResolvedValue({ ...langfusePayload, requires_restart: true,
-      runtime_config: { ...langfusePayload.runtime_config, "agents.defaults.langfuse_enabled": false } });
-    renderSettingsView({ initialSection: "runtime", initialSettings: langfusePayload });
-    const permission = screen.getByRole("switch", { name: "Allow Langfuse tracing" });
-    expect(permission).toBeChecked();
-    fireEvent.click(permission);
-    await waitFor(() => expect(requestMutationMock).toHaveBeenCalledWith(
-      "settings.runtime_config.update", { values: { "agents.defaults.langfuse_enabled": false } }, 20_000,
-    ));
-    expect(await screen.findByText("Changes take effect after restart")).toBeVisible();
-    expect(permission).not.toBeChecked();
-    resetSubtest();
+    // The offline build hides settings for features that need the internet.
+    const online = /^(tools\.(web|cli_apps|image_generation)\.|agents\.defaults\.langfuse)/;
+    expect(paths.filter((path) => online.test(path))).toEqual([]);
+    expect([...paths].sort()).toEqual(runtimeConfigKeys.filter((path) => !online.test(path)).sort());
 
     const disabledPayload = runtimeSettings();
     renderSettingsView({ initialSection: "advanced", initialSettings: {
@@ -82,10 +68,9 @@ describe("Runtime configuration settings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
     expect(document.getElementById("runtime-tools.exec.sandbox")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Capabilities" }));
-    fireEvent.click(within(screen.getByRole("region", { name: "Image generation" })).getByRole("button", { name: "Configure" }));
-    expect(document.getElementById("runtime-tools.image_generation.save_dir")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(screen.getByRole("switch", { name: "Web access" })).toBeInTheDocument();
+    for (const name of ["Image generation", "Transcription", "Web access"]) {
+      expect(screen.queryByRole("switch", { name })).not.toBeInTheDocument();
+    }
   });
 
   it("manages memory consolidation switch and unavailable fallback, and saves sandbox backends with path visibility", async () => {

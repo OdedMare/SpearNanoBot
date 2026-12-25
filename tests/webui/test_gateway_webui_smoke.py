@@ -198,9 +198,6 @@ async def test_gateway_webui_bootstrap_terminal_and_remote_proxy_smoke(
                                          "payload": {"provider": "searxng", "base_url": "http://localhost:9", "use_jina_reader": False}}))
                 saved = await _recv_until(ws, "webui_response")
                 assert saved["ok"] and not saved["result"]["requires_restart"], saved
-                await ws.send(json.dumps({"type": "message", "chat_id": proxy_chat_id,
-                                         "content": "/status", "webui": True, "turn_id": "after-save"}))
-                assert "searxng" in (await _recv_until(ws, "message"))["text"].lower()
                 from nanobot.config.loader import save_config
 
                 changed = load_config(config_path)
@@ -217,7 +214,7 @@ async def test_gateway_webui_bootstrap_terminal_and_remote_proxy_smoke(
                         await asyncio.sleep(0.03)
                 await ws.send(json.dumps({"type": "message", "chat_id": proxy_chat_id,
                                          "content": "/status", "webui": True, "turn_id": "after-file-edit"}))
-                assert "duckduckgo" in (await _recv_until(ws, "message"))["text"].lower()
+                assert "custom/smoke-model" in (await _recv_until(ws, "message"))["text"]
                 assert process.poll() is None
             renewed = (await client.get(proxy.origin + "/webui/bootstrap", headers={
                 "X-Nanobot-Auth": proxy.secret,
@@ -326,6 +323,7 @@ def _write_smoke_config(path: Path, *, workspace: Path, ws_port: int, gateway_po
             "host": "127.0.0.1",
             "port": gateway_port,
         },
+        "tools": {"exec": {"enable": True}},
     }
     path.write_text(json.dumps(config), encoding="utf-8")
 

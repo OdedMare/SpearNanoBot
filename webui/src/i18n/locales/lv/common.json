@@ -1817,6 +1817,16 @@
       "signOutConfirmDescription": "Saglabātie {{provider}} OAuth piekļuves dati tiks atsaukti. Lai izmantotu šī sniedzēja modeļus, būs jāpierakstās vēlreiz.",
       "signingOut": "Izrakstās"
     },
+    "skillhub": {
+      "description": "Savienojiet savas organizācijas SkillHub serveri, lai pārlūkotu un instalētu tā prasmes.",
+      "connect": "Savienot",
+      "edit": "Savienojuma iestatījumi",
+      "url": "Servera adrese",
+      "token": "Piekļuves pilnvara (neobligāta)",
+      "tokenHelp": "Nepieciešama tikai komandas vai privātām prasmēm. Atstājiet tukšu, lai saglabātu esošo pilnvaru.",
+      "save": "Saglabāt",
+      "empty": "Šajā serverī vēl nav prasmju."
+    },
     "skills": {
       "views": "Prasmju skati",
       "installedTab": "Instalētās",

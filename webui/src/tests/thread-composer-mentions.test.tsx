@@ -86,7 +86,7 @@ describe("ThreadComposer", () => {
       mcpPresets: [{
         name: "browserbase", display_name: "Browserbase", category: "browser",
         transport: "streamableHttp", status: "configured", configured: true,
-        logo_url: "https://example.invalid/browserbase.svg", brand_color: "#111827",
+        logo_url: "/logos/browserbase.svg", brand_color: "#111827",
       }],
     });
   });

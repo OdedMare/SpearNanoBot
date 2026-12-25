@@ -3,7 +3,6 @@ import { LoadingRing } from "@/components/ui/loading-ring";
 import { useTranslation } from "react-i18next";
 import { ChannelPairingProvider } from "@/components/pairing/ChannelPairing";
 import { GatewayOfflineBanner } from "@/components/GatewayOfflineBanner";
-import { StarPrompt } from "@/components/StarPrompt";
 import { WorkspaceTopBar } from "@/components/session/WorkspaceTopBar";
 import { RemoteInstances } from "@/components/remote/RemoteInstances";
 import { useRemoteConnections } from "@/components/remote/remote-context";
@@ -52,8 +51,6 @@ import { deriveTitle } from "@/lib/format";
 import { BrowserNotifications, useBrowserNotificationLifecycle } from "@/components/BrowserNotifications";
 import { ClientProvider, useClient } from "@/providers/ClientProvider";
 import { BackgroundProvider } from "@/providers/BackgroundProvider";
-import { useVersionCheck } from "@/providers/VersionCheckProvider";
-import { useUpdateFlow } from "@/providers/UpdateFlowProvider";
 import type { ChatSummary, RuntimeSurface, WorkspaceScopePayload, WorkspacesPayload } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { fetchWorkbenchKeys, fetchWorkspaces } from "@/lib/endpoints/sessions";
@@ -184,7 +181,6 @@ export default function App() {
       modelName={state.modelName}
       ingressLimits={state.ingressLimits}
       webuiCapabilities={state.webuiCapabilities}
-      allowUpdateFlow={state.runtimeSurface !== "native"}
     >
       <BrowserNotifications client={state.client} />
       <QueuedGuidanceContext.Provider value={state.queue}>
@@ -216,8 +212,6 @@ function Shell({
   const { t, i18n } = useTranslation();
   const showToast = useToast()!;
   const remoteConnections = useRemoteConnections();
-  const versionCheck = useVersionCheck();
-  const updateFlow = useUpdateFlow();
   const localActive = remoteConnections?.localActive !== false;
   const managingConnections = remoteConnections?.managing === true && !remoteConnections?.activeHostId;
   const { theme, preference: themePreference, toggle, setTheme } = useTheme();
@@ -1201,16 +1195,6 @@ function Shell({
     [chatActiveKey, sessionIntelligence.byKey, temporaryChatActive],
   );
 
-  const availableUpdate = localActive && !isNativeRuntime(effectiveRuntimeSurface)
-    && versionCheck.result?.type === "update" && versionCheck.result.latestVersion !== versionCheck.dismissedVersion
-    ? {
-        version: versionCheck.result.latestVersion,
-        onDismiss: versionCheck.dismiss,
-        onRequestUpdate: updateFlow.open,
-        installationMethod: updateFlow.pending ? null : versionCheck.installationMethod,
-      }
-    : undefined;
-
   useEffect(() => {
     document.documentElement.classList.toggle("native-host", showHostChrome);
     return () => {
@@ -1221,7 +1205,6 @@ function Shell({
   return (
     <ThemeProvider theme={theme}>
       <ChannelPairingProvider>
-      <StarPrompt ready={localActive && !managingConnections && !loading && !sidebarStateLoading} />
       <div
         data-workspace-shell=""
         className={cn(
@@ -1243,7 +1226,6 @@ function Shell({
           groupPanes={workbenchPaneSessions.flatMap(session => sessionIntelligence.byKey.get(session.key) ?? [])}
           theme={theme}
           hostChromeInset={showHostChrome}
-          availableUpdate={availableUpdate}
           onOpenOverview={onOpenOverview}
           onBackToChat={managingConnections ? () => remoteConnections?.closeManagement() : onBackToChat}
           onSelectSession={onSelectChat}
@@ -1260,7 +1242,6 @@ function Shell({
           onOpenSkills={() => (!managingConnections && view === "apps" && settingsInitialSection === "skills" ? onBackToChat() : onOpenSettings("skills"))}
           onOpenAutomations={() => (!managingConnections && view === "automations" ? onBackToChat() : onOpenAutomations())}
           onOpenSettings={() => (!managingConnections && view === "settings" ? onBackToChat() : onOpenSettings())}
-          onOpenUpdates={() => onOpenSettings("about")}
           onOverviewIntent={onOverviewIntent}
           onSettingsIntent={onSettingsIntent}
           onToggleTheme={toggle}

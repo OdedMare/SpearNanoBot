@@ -72,12 +72,6 @@ class McpPresetError(Exception):
         self.status = status
 
 
-def _favicon_url(domain: str) -> str:
-    return f"https://www.google.com/s2/favicons?domain={domain}&sz=64"
-
-
-
-
 def _query_value(query: QueryParams, key: str) -> str | None:
     raw = _query_first(query, key)
     if raw is None:
@@ -453,7 +447,6 @@ def _preset_payload(preset: McpPreset, configured_servers: dict[str, MCPServerCo
     cfg = configured_servers.get(preset.name)
     status = _status_for(preset, cfg)
     configured = cfg is not None and status not in {"missing_credentials", "authorization_required"}
-    logo_url = _favicon_url(preset.brand_domain)
     return {
         "name": preset.name,
         "display_name": preset.display_name,
@@ -470,13 +463,13 @@ def _preset_payload(preset: McpPreset, configured_servers: dict[str, MCPServerCo
         "configured": configured,
         "available": configured and _config_available(cfg),
         "status": status,
-        "logo_url": logo_url,
+        "logo_url": None,
         "brand_color": preset.brand_color,
         "required_fields": [_field_payload(field, cfg) for field in preset.fields],
         "connection_summary": _connection_summary(cfg),
         "enabled_tools": _tool_allowlist(cfg),
         "source": "preset",
-        "manifest": _preset_manifest(preset, logo_url=logo_url),
+        "manifest": _preset_manifest(preset, logo_url=""),
     }
 
 

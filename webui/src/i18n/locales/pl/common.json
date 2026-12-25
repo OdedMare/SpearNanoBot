@@ -1817,6 +1817,16 @@
       "signOutConfirmDescription": "Zapisane dane uwierzytelniające OAuth dla {{provider}} zostaną unieważnione. Aby korzystać z modeli tego dostawcy, zaloguj się ponownie.",
       "signingOut": "Wylogowywanie"
     },
+    "skillhub": {
+      "description": "Połącz serwer SkillHub swojej organizacji, aby przeglądać i instalować umiejętności.",
+      "connect": "Połącz",
+      "edit": "Ustawienia połączenia",
+      "url": "Adres serwera",
+      "token": "Token dostępu (opcjonalnie)",
+      "tokenHelp": "Wymagany tylko dla umiejętności zespołowych lub prywatnych. Pozostaw puste, aby zachować zapisany token.",
+      "save": "Zapisz",
+      "empty": "Na tym serwerze nie ma jeszcze umiejętności."
+    },
     "skills": {
       "views": "Widoki umiejętności",
       "installedTab": "Zainstalowane",

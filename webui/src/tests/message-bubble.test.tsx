@@ -35,7 +35,7 @@ const CLI_APPS: CliAppInfo[] = [
     installed: true,
     available: true,
     status: "installed",
-    logo_url: "https://example.invalid/zoom.svg",
+    logo_url: "/logos/zoom.svg",
     brand_color: "#0B5CFF",
     skill_installed: true,
   },
@@ -72,7 +72,7 @@ const MCP_PRESETS: McpPresetInfo[] = [
     configured: true,
     available: true,
     status: "configured",
-    logo_url: "https://example.invalid/browserbase.svg",
+    logo_url: "/logos/browserbase.svg",
     brand_color: "#111827",
     required_fields: [],
     connection_summary: "https://mcp.browserbase.com/mcp",
@@ -257,8 +257,7 @@ describe("MessageBubble", () => {
     expect(streamingBadge).not.toHaveTextContent("grok");
     expect(screen.queryByText("codex")).not.toBeInTheDocument();
     expect(screen.queryByText("grok-4.5")).not.toBeInTheDocument();
-    expect(container.querySelector("img")).toHaveAttribute("alt", "");
-    fireEvent.error(container.querySelector("img")!);
+    expect(container.querySelector("img")).toBeNull();
     expect(streamingBadge).toBeVisible();
     rerender(<ThreadMessages messages={[{ ...message, isStreaming: false }]} />);
     const actions = screen.getByRole("button", { name: "Copy" }).parentElement!;
@@ -653,7 +652,7 @@ describe("MessageBubble", () => {
           id: "u-cli-attached", role: "user", content: "Please use @drawio for the diagram", createdAt: Date.now(),
           cliApps: [{
             name: "drawio", display_name: "Draw.io", category: "diagram",
-            entry_point: "cli-anything-drawio", logo_url: "https://example.invalid/drawio.svg", brand_color: "#F08705",
+            entry_point: "cli-anything-drawio", logo_url: "/logos/drawio.svg", brand_color: "#F08705",
           }],
         }}
         cliApps={[]}

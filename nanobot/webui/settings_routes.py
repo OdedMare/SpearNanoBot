@@ -76,7 +76,6 @@ from nanobot.webui.settings_contracts import (
 )
 from nanobot.webui.settings_probe import probe_model_reply
 from nanobot.webui.settings_services import WebUISettingsServices
-from nanobot.webui.version_check import check_for_update
 
 _CHANNEL_CONNECT_ACTIONS = frozenset({"start", "poll", "cancel"})
 _MCP_OAUTH_CALLBACK_URL_MAX_BYTES = 8 * 1024
@@ -143,15 +142,6 @@ _SETTINGS_ROUTES = {
     "/api/settings/pairing/approve": _SettingsRoute("system", "pairing-approve", "settings.pairing.approve"),
     "/api/settings/pairing/deny": _SettingsRoute("system", "pairing-deny", "settings.pairing.deny"),
     "/api/settings/mcp-presets": _SettingsRoute("system", "mcp-list"),
-    "/api/settings/version-check": _SettingsRoute("system", "version-check"),
-    "/api/settings/nanobot-update/channel": _SettingsRoute("system", "update-channel", "settings.nanobot.update.channel"),
-    "/api/settings/nanobot-update/plan": _SettingsRoute("system", "update-plan-read"),
-    "/api/settings/nanobot-update/plan/create": _SettingsRoute("system", "update-plan-create", "settings.nanobot.update.plan"),
-    "/api/settings/nanobot-update/job": _SettingsRoute("system", "update-job-read"),
-    "/api/settings/nanobot-update/job/prepare": _SettingsRoute("system", "update-job-prepare", "settings.nanobot.update.prepare"),
-    "/api/settings/nanobot-update/job/settle": _SettingsRoute("system", "update-job-settle", "settings.nanobot.update.settle"),
-    "/api/settings/nanobot-update/job/execute": _SettingsRoute("system", "update-job-execute", "settings.nanobot.update.execute"),
-    "/api/settings/nanobot-update/job/retry": _SettingsRoute("system", "update-job-retry", "settings.nanobot.update.retry"),
     "/api/settings/mcp-presets/enable": _SettingsRoute("system", "mcp-enable", "settings.mcp.enable"),
     "/api/settings/mcp-presets/disable": _SettingsRoute("system", "mcp-disable", "settings.mcp.disable"),
     "/api/settings/mcp-presets/remove": _SettingsRoute("system", "mcp-remove", "settings.mcp.remove"),
@@ -179,8 +169,6 @@ _CHANNEL_CONNECT_WS = {f"settings.channel.connect.{action}": action for action i
 _CHANNEL_NAME_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _LOCAL_BROWSER_ACTIONS = frozenset({
     "runtime-config-update", "features-enable", "channel-configure", "channel-connect",
-    "update-channel", "version-check", "update-plan-create", "update-plan-read",
-    "update-job-prepare", "update-job-settle", "update-job-execute", "update-job-retry",
 })
 
 
@@ -274,8 +262,6 @@ class WebUISettingsRouter:
         )
         result = await self._dispatch_domain(route, domain_request)
         response = self._render_result(result, accept_encoding=accept_encoding)
-        if route.action.startswith("update-") or route.action == "version-check":
-            response.headers["Cache-Control"] = "no-store"
         return response
 
     async def dispatch_mutation(
@@ -323,8 +309,6 @@ class WebUISettingsRouter:
         connect_action: str | None = None,
     ) -> SettingsRouteResult:
         domain, action = route.domain, route.action
-        if action.startswith("update-") and self._runtime_surface == "native":
-            return SettingsRouteResult.failure(409, "Update this installation through Nanobot Desktop.")
         if action in {"runtime-config-update", "agent-update", "model-update", "model-delete", "image-update", "provider-update", "web-search-update", "network-update"}:
             return await self._apply_state.save(
                 self.settings.config.load, partial(self._handle_domain, domain, action, domain_request),
@@ -493,7 +477,6 @@ class WebUISettingsRouter:
             reload_mcp=self._reload_mcp_runtime,
             apply_mcp_proxy=self._mcp_apply_proxy,
             mcp_runtime_snapshot=self._mcp_runtime_snapshot,
-            check_for_update=check_for_update,
             channel_feature_action=self._channel_feature_action,
             channel_runtime_status=self._channel_runtime_status,
         )

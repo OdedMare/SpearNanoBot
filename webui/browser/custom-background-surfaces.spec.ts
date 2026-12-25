@@ -258,47 +258,6 @@ test("custom wallpaper covers overview, remote connections, calendar, capability
       await page.close();
     }
   }
-
-  {
-    const page = await context.newPage();
-    try {
-      await page.goto("/browser/fixture.html?case=skeleton-additions&section=capabilities&lang=en");
-      const feature = page.getByRole("region", { name: "Image generation" });
-      const card = feature.locator(".settings-group");
-      await expect(card).toHaveCSS("background-color", /^rgb\(/);
-      await feature.getByRole("button", { name: "Configure" }).click();
-      const dialog = page.getByRole("dialog", { name: "Image generation" });
-      const form = dialog.locator(".settings-group").first();
-      await expect(form).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-      await expect(dialog).toHaveCSS("backdrop-filter", /blur\(/);
-      const ratio = dialog.getByRole("combobox", { name: "1:1", exact: true });
-      await expect(ratio).toHaveCSS("border-color", "rgba(0, 0, 0, 0)");
-      await expect(ratio).toHaveCSS("backdrop-filter", "none");
-      await expect(ratio).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-      await ratio.click();
-      await expect(page.locator('[role="option"]:hover')).toHaveText("1:1");
-      await page.keyboard.press("Escape");
-
-      await page.evaluate(() => {
-        document.documentElement.classList.add("dark");
-        document.documentElement.dataset.customBackground = "";
-      });
-      await expect(form).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-      await expect(form).toHaveCSS("backdrop-filter", "none");
-      await page.emulateMedia({ contrast: "more" });
-      await expect(dialog).toHaveCSS("background-color", /^rgb\(/);
-      await expect(dialog).toHaveCSS("backdrop-filter", "none");
-      await expect(ratio).toHaveCSS("background-color", /^rgb\(/);
-      await expect(ratio).not.toHaveCSS("border-color", "rgba(0, 0, 0, 0)");
-      await page.keyboard.press("Escape");
-      await expect(card).toHaveCSS("background-color", /^rgb\(/);
-      await expect(card).toHaveCSS("backdrop-filter", "none");
-      await page.emulateMedia({ contrast: "no-preference" });
-      await expect(card).toHaveCSS("background-color", /^rgba\(/);
-    } finally {
-      await page.close();
-    }
-  }
 });
 
 test("built-in styles follow themes across settings, split panes, home scenes, and custom textures", async ({ context }) => {

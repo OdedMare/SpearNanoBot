@@ -1154,7 +1154,7 @@ describe("host-compatibility", () => {
   });
 
   describe("host compatibility facts", () => {
-    it("distinguishes update precautions from the external guide across locales", async () => {
+    it("shows update precautions without an external guide across locales", async () => {
       for (const language of LANGUAGES) {
         await i18n.changeLanguage(language);
         const profile: RemoteProfile = {
@@ -1164,12 +1164,9 @@ describe("host-compatibility", () => {
         };
         render(<HostCompatibilityDialog profile={profile} onClose={vi.fn()} />);
         const dialog = screen.getByRole("dialog");
-        const guide = i18n.t("remote.compatibility.guide");
         const preparation = i18n.t("remote.compatibility.preparation");
         expect(preparation, language).not.toBe("remote.compatibility.preparation");
-        expect(preparation, language).not.toBe(guide);
-        expect(within(dialog).getAllByText(guide), language).toHaveLength(1);
-        expect(within(dialog).getByRole("link", { name: guide }), language).toBeVisible();
+        expect(within(dialog).queryByRole("link"), language).not.toBeInTheDocument();
         expect(dialog.querySelector("summary"), language).toHaveTextContent(preparation);
         expect(dialog.querySelector("details"), language).toHaveTextContent(i18n.t("remote.compatibility.serverUpdateHint"));
         cleanup();

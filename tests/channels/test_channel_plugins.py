@@ -720,6 +720,7 @@ async def test_base_channel_transcription_config_reload_and_disable(
         case_dir.mkdir()
         config_path = case_dir / "config.json"
         config = Config()
+        config.transcription.enabled = True
         config.transcription.provider = "openai"
         config.transcription.model = "whisper-custom"
         config.transcription.language = "en"
@@ -1615,7 +1616,7 @@ def test_optional_dependency_metadata_fallback_markers_validation_and_extras(
         class _FallbackMetadata:
             def get_all(self, key: str):
                 assert key == "Provides-Extra"
-                return ["api", "bedrock", "dev"]
+                return ["api", "bedrock", "dev", "sample"]
 
         mp.setattr(optional_features, "load_pyproject", lambda _path: {})
         mp.setattr("importlib.metadata.metadata", lambda _name: _FallbackMetadata())
@@ -1624,15 +1625,16 @@ def test_optional_dependency_metadata_fallback_markers_validation_and_extras(
             lambda _name: [
                 "packaging>=24.0",
                 "boto3>=1.43.0; extra == 'bedrock'",
+                "sample-lib>=5; extra == 'sample'",
                 "pytest>=8.0; extra == 'dev'",
             ],
         )
 
         deps = optional_features.optional_dependency_groups()
-        assert deps == {"bedrock": ["boto3>=1.43.0; extra == 'bedrock'"]}
-        assert optional_features.install_args_for_extra("bedrock", deps["bedrock"]) == (
-            ["boto3>=1.43.0"],
-            "bedrock support",
+        assert deps == {"sample": ["sample-lib>=5; extra == 'sample'"]}
+        assert optional_features.install_args_for_extra("sample", deps["sample"]) == (
+            ["sample-lib>=5"],
+            "sample support",
         )
 
     bad_toml = tmp_path / "pyproject.toml"

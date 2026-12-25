@@ -38,49 +38,18 @@ export interface SkillActionPayload extends SkillsPayload {
   };
 }
 
-export interface MarketplaceSkillSummary {
-  id: string;
-  skill_id: string;
+export interface HubSkill {
+  slug: string;
   name: string;
-  source: string;
-  provider: Exclude<MarketplaceProvider, "all">;
-  installs: number;
-  downloads?: number;
+  summary: string;
+  version: string;
+  status: "available" | "installed" | "conflict";
+}
+
+export interface SkillHubPayload {
   url: string;
-  installed: boolean;
-  installation_status?: "available" | "installed" | "conflict" | "unknown";
-  install_supported: boolean;
-  metric: "installs_24h" | "installs_total";
-  version?: string;
-  verified?: boolean;
-  requires_api_key?: boolean;
-  rank?: number;
-}
-
-export type MarketplaceProvider = "all" | "skills_sh" | "skillhub";
-
-export interface SkillsSearchPayload {
-  query: string;
-  skills: MarketplaceSkillSummary[];
-  provider: MarketplaceProvider;
-  install_supported: boolean;
-}
-
-export interface SkillsTrendingPayload {
-  skills: MarketplaceSkillSummary[];
-  period: "24h" | "trending" | "mixed";
-  provider: MarketplaceProvider;
-  install_supported: boolean;
-}
-
-export interface SkillsTrendsPayload {
-  trends: Record<string, number[]>;
-}
-
-export interface SkillInstallPayload extends SkillsPayload {
-  last_action: {
-    installed: boolean;
-    already_installed: boolean;
-    name: string;
-  };
+  token_set: boolean;
+  query?: string;
+  skills?: HubSkill[];
+  error?: string;
 }

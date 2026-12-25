@@ -53,7 +53,7 @@ describe("catalog-loading", () => {
       cleanup();
       fetch.mockClear();
       renderSettingsView({ client, initialSettings: settingsPayload() });
-      await selectToolType("CLI Apps");
+      await selectToolType("All");
       expect(screen.getByRole("heading", { name: "AnyGen" })).toBeInTheDocument();
       await selectToolType("Agent Plugins");
       await showOnlyReadyTools(false);
@@ -65,7 +65,7 @@ describe("catalog-loading", () => {
       const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + TOOLS_CATALOG_TTL_MS + 1);
       try {
         renderSettingsView({ client, initialSettings: settingsPayload() });
-        await selectToolType("CLI Apps");
+        await selectToolType("All");
         expect(screen.getByRole("heading", { name: "AnyGen" })).toBeInTheDocument();
         await selectToolType("Agent Plugins");
         await showOnlyReadyTools(false);
@@ -77,7 +77,7 @@ describe("catalog-loading", () => {
           mcp.resolve(jsonResponse({ presets: [{ ...plugin, display_name: "Updated plugin" }], installed_count: 1 }));
         });
         expect(screen.getByRole("heading", { name: "Updated plugin" })).toBeInTheDocument();
-        await selectToolType("CLI Apps");
+        await selectToolType("All");
         expect(screen.getByRole("heading", { name: "Updated app" })).toBeInTheDocument();
       } finally {
         now.mockRestore();
@@ -176,7 +176,7 @@ describe("catalog-loading", () => {
       fireEvent.change(screen.getByPlaceholderText("Search tools"), { target: { value: "AnyGen" } });
       expect(await screen.findByText("No tools match your search")).toBeInTheDocument();
       expect(screen.queryByRole("status", { name: "Loading apps" })).not.toBeInTheDocument();
-      await selectToolType("CLI Apps");
+      await selectToolType("All");
       expect(screen.getByRole("status", { name: "Loading apps" })).toBeInTheDocument();
       expect(screen.queryByText("No tools match your search")).not.toBeInTheDocument();
       await act(async () => { cli.resolve(jsonResponse({ apps: [app], installed_count: 1 })); });
@@ -279,10 +279,10 @@ describe("settings-apps-default", () => {
       renderSettingsView({ client, initialSettings: settingsPayload() });
       await act(async () => {});
       expect(screen.queryByRole("heading", { name: "Example App" })).not.toBeInTheDocument();
-      await selectToolType("CLI Apps");
+      await selectToolType("All");
       await showOnlyReadyTools(false);
       await act(async () => { pending.resolve(jsonResponse({ presets: [mcp], installed_count: 1 })); });
-      expect(screen.getByRole("radio", { name: "CLI Apps" })).toBeChecked();
+      expect(screen.getByRole("radio", { name: "All" })).toBeChecked();
       expect(screen.getByRole("switch", { name: "Ready only" })).not.toBeChecked();
       expect(screen.getByRole("heading", { name: "Example App" })).toBeInTheDocument();
 

@@ -234,7 +234,7 @@ describe("Settings system domains", () => {
     fireEvent.change(screen.getByPlaceholderText("Search tools"), { target: { value: "separate" } });
     expect(await screen.findByText("Separate", { selector: "mark" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "Separate plugin" })).toBeVisible();
-    await selectToolType("CLI Apps");
+    await selectToolType("All");
     expect(screen.queryByRole("heading", { name: "AnyGen" })).not.toBeInTheDocument();
     fireEvent.change(screen.getByPlaceholderText("Search tools"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Agent Plugin disabled" }));
@@ -399,7 +399,8 @@ describe("Settings system domains", () => {
     expect(screen.getByRole("switch", { name: "Ready only" })).not.toBeChecked();
     const filters = within(screen.getByRole("radiogroup", { name: "Tool type" }));
     expect(filters.getByRole("radio", { name: "All" })).toBeChecked();
-    for (const name of ["CLI Apps", "Agent Plugins", "MCP"]) {
+    expect(filters.queryByRole("radio", { name: "CLI Apps" })).not.toBeInTheDocument();
+    for (const name of ["Agent Plugins", "MCP"]) {
       expect(filters.getByRole("radio", { name })).toBeInTheDocument();
     }
   });

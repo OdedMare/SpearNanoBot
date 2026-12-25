@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import json
+import os
+from importlib.resources import files
 from pathlib import Path
 from typing import Any, ClassVar, Literal, cast
 from urllib.parse import urlsplit
@@ -21,6 +24,7 @@ from nanobot.agent.tools.cli_apps_config import CliAppsToolConfig
 from nanobot.agent.tools.filesystem_config import FileToolsConfig
 from nanobot.agent.tools.image_generation_config import ImageGenerationToolConfig
 from nanobot.agent.tools.shell_config import ExecToolConfig
+from nanobot.agent.tools.skillhub_config import SkillHubConfig as SkillHubConfig
 from nanobot.agent.tools.web_config import (
     WebFetchConfig as WebFetchConfig,
 )
@@ -61,7 +65,7 @@ class ChannelsConfig(Base):
 class TranscriptionConfig(Base):
     """Cross-channel audio transcription configuration."""
 
-    enabled: bool = True
+    enabled: bool = False
     provider: str | None = None
     model: str | None = None
     language: str | None = Field(default=None, pattern=r"^[a-z]{2,3}$")
@@ -462,6 +466,7 @@ class ToolsConfig(Base):
     exec: ExecToolConfig = Field(default_factory=ExecToolConfig)
     file: FileToolsConfig = Field(default_factory=FileToolsConfig)
     cli_apps: CliAppsToolConfig = Field(default_factory=CliAppsToolConfig)
+    skillhub: SkillHubConfig = Field(default_factory=SkillHubConfig)
     image_generation: ImageGenerationToolConfig = Field(
         default_factory=ImageGenerationToolConfig,
     )
@@ -566,6 +571,23 @@ class Config(BaseSettings):
     @classmethod
     def for_new_profile(cls, settings: dict[str, Any] | None = None) -> Config:
         config = cls(**(settings or {}))
+        if not config.model_presets and not config.agents.defaults.model_fields_set & {"model", "provider"}:
+            site = json.loads(files("nanobot").joinpath("site_defaults.json").read_text(encoding="utf-8"))
+            # The Windows installer passes on a file of the site's own addresses, if one lay beside it.
+            if override := os.environ.get("NANOBOT_SITE_DEFAULTS"):
+                try:
+                    site |= json.loads(Path(override).read_text(encoding="utf-8-sig"))
+                except ValueError as exc:
+                    raise ValueError(f"{override} is not valid JSON: {exc}") from exc
+            # Ollama ignores the key, but the Claude SDK refuses to start without one.
+            config.providers.anthropic = ProviderConfig(api_key="ollama", api_base=site["ollamaUrl"])
+            config.model_presets["primary"] = ModelPresetConfig(
+                model=site["model"], provider="anthropic", context_window_tokens=site["contextWindowTokens"],
+            )
+            config.agents.defaults.model_preset = "primary"
+            config.tools.skillhub.url = site["skillhubUrl"]
+            # MCP servers at private addresses are refused unless their range is listed.
+            config.tools.ssrf_whitelist = site["allowedNetworks"]
         if "restrict_to_workspace" not in config.tools.model_fields_set:
             config.tools.restrict_to_workspace = True
         return config

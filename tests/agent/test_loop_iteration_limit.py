@@ -10,6 +10,7 @@ import pytest
 from agent.session_helpers import make_agent_loop
 from nanobot.agent.loop import AgentLoop
 from nanobot.bus.queue import MessageBus
+from nanobot.config.schema import ToolsConfig
 from nanobot.goal.assembly import install_goal
 from nanobot.providers.base import LLMProvider, LLMResponse, ToolCallRequest
 from nanobot.runtime_context import public_history_messages
@@ -53,6 +54,7 @@ def _make_loop(tmp_path, requests: list[list[dict[str, Any]]]) -> AgentLoop:
         model="test-model",
         context_window_tokens=128_000,
         max_tool_iterations=2,
+        tools_config=ToolsConfig.model_validate({"exec": {"enable": True}}),
         builtin_assembly=install_goal,
     )
     exec_tool = loop.tools.get("exec")

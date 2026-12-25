@@ -35,6 +35,7 @@ from nanobot.providers.oauth_model_catalog import (
 )
 from nanobot.providers.registry import (
     KIMI_K3_MODELS,
+    OFFLINE_PROVIDERS,
     PROVIDERS,
     ProviderModelSpec,
     ProviderSpec,
@@ -407,7 +408,7 @@ def _provider_settings_rows(
 
     rows: list[dict[str, Any]] = []
     for canonical in PROVIDERS:
-        if canonical.settings_alias_for:
+        if canonical.settings_alias_for or canonical.name not in OFFLINE_PROVIDERS:
             continue
         candidates = [canonical, *aliases.get(canonical.name, [])]
         chosen = next((spec for spec in candidates if spec.name == selected_provider), None)
@@ -1272,12 +1273,15 @@ def model_settings_payload(
         selected_provider = spec.name if spec else provider_name
 
     providers = _provider_settings_rows(config, selected_provider, oauth_status)
-    codex = next(row for row in providers if row["name"] == "openai_codex")
-    codex_models = _cached_codex_models(config, codex["configured"])
-    codex["codex_ultrafast_models"] = [
-        key for key in dict.fromkeys((*CODEX_ULTRAFAST_MODELS, *codex_models))
-        if codex_supports_ultrafast(key, codex_models.get(key))
-    ]
+    # The offline build lists no cloud accounts, so the Codex row may be absent.
+    codex = next((row for row in providers if row["name"] == "openai_codex"), None)
+    codex_models: dict[str, ProviderModelSpec] = {}
+    if codex is not None:
+        codex_models = _cached_codex_models(config, codex["configured"])
+        codex["codex_ultrafast_models"] = [
+            key for key in dict.fromkeys((*CODEX_ULTRAFAST_MODELS, *codex_models))
+            if codex_supports_ultrafast(key, codex_models.get(key))
+        ]
     for provider_key, provider_config in _dynamic_provider_items(config):
         providers.append(
             _provider_settings_row(

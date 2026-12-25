@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { m } from "motion/react";
-import { Check, ChevronDown, CircleAlert, ExternalLink } from "@/icons";
+import { Check, ChevronDown, CircleAlert } from "@/icons";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -104,12 +104,7 @@ export function HostCompatibilityDialog({ profile, clientVersion, onClose }: {
         />
       )}
       <div className={report && !compatible ? "remote-dialog-actions" : "flex justify-end"}>
-        <Button className="remote-action" variant={report && !compatible ? "ghost" : "secondary"} onClick={onClose}>{t("common.close")}</Button>
-        {report && !compatible && <Button asChild className="remote-action gap-2">
-          <a href="https://github.com/HKUDS/nanobot/blob/main/docs/quick-start.md#updating" target="_blank" rel="noopener noreferrer">
-            {t("remote.compatibility.guide")}<ExternalLink aria-hidden className="h-3.5 w-3.5" />
-          </a>
-        </Button>}
+        <Button className="remote-action" variant="secondary" onClick={onClose}>{t("common.close")}</Button>
       </div>
     </DialogContent>
   </Dialog>;

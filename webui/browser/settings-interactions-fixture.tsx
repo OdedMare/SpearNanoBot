@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { SettingsView } from "@/components/settings/SettingsView";
-import { VersionCheckRowView } from "@/components/settings/overview/VersionCheckRowView";
 import { SettingsHint } from "@/components/settings/shared/SettingsHint";
 import { Button } from "@/components/ui/button";
 import { settings } from "@/dev/gallery/settings";
@@ -59,7 +58,6 @@ export function SettingsInteractionsFixture({ parameters }: { parameters?: URLSe
     );
   }
   return <main className="p-4">
-    <VersionCheckRowView currentVersion="1.0" result={{ type: "up-to-date" }} checking={false} onCheck={() => {}} />
     <SettingsHint description="Reading help">Reading size</SettingsHint>
     <Button disabled>Busy</Button>
     <SettingsView initialSection="models" initialSettings={snapshot} showSidebar={false} themePreference="light"

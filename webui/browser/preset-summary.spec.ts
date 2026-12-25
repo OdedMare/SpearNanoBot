@@ -77,7 +77,6 @@ test("preset summary keeps settings visible across widths and About layout reser
       for (const state of ["loaded", "loading"]) {
         await page.goto(`/browser/fixture.html?case=skeleton-additions&surface=settings&state=${state}&section=about`);
         await page.addStyleTag({ content: "body { font-family: monospace; }" });
-        if (state === "loaded") await page.getByText("You're up to date", { exact: true }).waitFor();
         const row = page.locator("[data-settings-section] .settings-list-row").first();
         await row.waitFor();
         positions.push((await row.boundingBox())!.y);

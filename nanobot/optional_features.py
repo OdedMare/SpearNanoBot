@@ -50,7 +50,7 @@ class InstallResult:
 
 _INSTALL_TIMEOUT_SECONDS = 300
 _LOG_OUTPUT_LIMIT = 4000
-_HIDDEN_OPTIONAL_FEATURES = {"api", "documents", "pdf"}
+_HIDDEN_OPTIONAL_FEATURES = {"api", "documents", "pdf", "azure", "bedrock", "langfuse", "olostep"}
 
 
 def load_pyproject(path: Path) -> dict[str, Any]:
