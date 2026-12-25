@@ -303,7 +303,6 @@ function ThreadShellContent({
     recoveryState,
     continueRecovery,
     dismissRecovery,
-    transcribeAudio,
     stop,
     history: {
       loading,
@@ -437,7 +436,6 @@ function ThreadShellContent({
         skills={skills}
         userShellEnabled={!channelSession}
         onInspectAttachment={inspectAttachment}
-        onTranscribeAudio={transcribeAudio}
         hostOnline={online}
         connectionOffline={connectionOffline}
         workspaceScope={session ? pendingWorkspaceScope ?? workspaceScope : workspaceScope}
@@ -473,7 +471,6 @@ function ThreadShellContent({
     skills,
     t,
     temporary,
-    transcribeAudio,
     workspaceControls,
     workspaceDefaultScope,
     workspaceScope,
@@ -526,7 +523,6 @@ function ThreadShellContent({
         skills={skills}
         userShellEnabled={!channelSession}
         onInspectAttachment={inspectAttachment}
-        onTranscribeAudio={transcribeAudio}
         goalState={currentGoalState}
         footerGoal={footerGoalElement}
         selectionToolbarRef={setSelectionToolbar}

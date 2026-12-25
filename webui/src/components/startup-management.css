@@ -6,7 +6,7 @@
 .startup-tabs { display: flex; gap: 4px; width: 208px; height: 36px; padding: 4px; border-radius: 12px; background: var(--startup-surface); }
 .startup-tabs .startup-block { flex: 1; height: 28px; border-radius: 8px; }
 .startup-search { height: 36px; border-radius: 12px; }
-.startup-shell[data-startup-surface="skills"] .startup-primary-choices > :nth-child(n+3),
+.startup-shell[data-startup-surface="skills"] .startup-primary-choices,
 .startup-shell[data-startup-surface="channels"] .startup-primary-choices,
 .startup-shell:not([data-startup-surface="skills"]) .startup-secondary-choices > :nth-child(3) { display: none; }
 .startup-controls .catalog-choices .startup-block { width: 38px; height: 20px; margin-inline: 4px; border-radius: 8px; }
