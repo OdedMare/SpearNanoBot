@@ -178,9 +178,9 @@ def test_from_config_errors_defaults_and_workspace_setup(tmp_path, monkeypatch) 
     from nanobot.agent.context import TranscriptInput
 
     messages = bot._loop.context.build_transcript(
-        TranscriptInput(history=[], current_message="hi"), channel="telegram.work",
+        TranscriptInput(history=[], current_message="hi"), channel="sms",
     )
-    assert "messaging app" in messages[0]["content"]
+    assert "Use plain text only" in messages[0]["content"]
 
     ws_dir = _case_dir(tmp_path, "workspace_override")
     ws_config = _write_config(ws_dir)

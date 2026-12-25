@@ -488,7 +488,7 @@ def channels_status(
 
 @channels_app.command("login")
 def channels_login(
-    channel_name: str = typer.Argument(..., help="Channel name (e.g. weixin, whatsapp)"),
+    channel_name: str = typer.Argument(..., help="Channel name (e.g. websocket)"),
     force: bool = typer.Option(False, "--force", "-f", help="Force re-authentication even if already logged in"),
     config: str | None = typer.Option(None, "--config", "-c", help="Path to config file"),
 ):
@@ -543,7 +543,7 @@ def plugins_list(
 
 @plugins_app.command("enable")
 def plugins_enable(
-    name: str = typer.Argument(..., help="Feature name (e.g. weixin, matrix, bedrock)"),
+    name: str = typer.Argument(..., help="Feature name (e.g. documents, pdf)"),
     config_path: str | None = typer.Option(None, "--config", "-c", help="Path to config file"),
     logs: bool = typer.Option(False, "--logs/--no-logs", help="Show optional package install logs"),
 ):
@@ -574,7 +574,7 @@ def plugins_enable(
 
 @plugins_app.command("disable")
 def plugins_disable(
-    name: str = typer.Argument(..., help="Channel name (e.g. telegram, matrix, slack)"),
+    name: str = typer.Argument(..., help="Channel name (e.g. websocket)"),
     config_path: str | None = typer.Option(None, "--config", "-c", help="Path to config file"),
 ):
     """Disable a nanobot channel feature."""

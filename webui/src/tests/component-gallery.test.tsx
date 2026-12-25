@@ -37,11 +37,7 @@ describe("component-gallery", () => {
     expect(toggle?.exports).toContain("ToggleButton");
     expect(toggle?.usedBy).toEqual(expect.arrayContaining([
       "webui/src/components/thread/WorkspaceControls.tsx",
-      "nanobot/channels/linear/webui/LinearMemberAccessView.tsx",
     ]));
-    expect(inventory.find((item) => item.path === "nanobot/channels/linear/webui/LinearMemberAccess.tsx")?.group)
-      .toBe("Channels / linear");
-    expect(inventory.find((item) => item.path === "nanobot/channels/linear/webui/index.tsx")?.exports).toContain("default");
     expect(inventory.find((item) => item.path === "webui/src/components/MarkdownTextRenderer.tsx")?.exports).toContain("default");
 
     const previewed = new Set(examples.flatMap((example) => example.files));
@@ -196,60 +192,6 @@ describe("component-gallery", () => {
     }
   }, 20_000);
 
-  it("previews registered Telegram and QQ channel setups without a gateway", async () => {
-    {
-      const user = setupGalleryUser();
-      const source = "nanobot/channels/telegram/webui/index.ts";
-      window.history.replaceState({}, "", `/gallery.html#${new URLSearchParams({ component: source })}`);
-      const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => inventory });
-      vi.stubGlobal("fetch", fetch);
-      render(<Gallery />);
-      await screen.findByRole("heading", { name: "Telegram · Channel setup" });
-      const preview = within(screen.getByRole("region", { name: "Component preview" }));
-      const token = preview.getByLabelText("Bot token", { selector: "input" });
-      expect(token).toHaveAttribute("type", "password");
-      await user.click(preview.getByRole("switch", { name: "Enable channel" }));
-      expect(token).toHaveAttribute("aria-invalid", "true");
-      expect(preview.getByRole("switch", { name: "Enable channel" })).not.toBeChecked();
-      await user.type(token, "gallery-example-token");
-      await user.click(preview.getByRole("switch", { name: "Enable channel" }));
-      expect(preview.getByRole("switch", { name: "Enable channel" })).toBeChecked();
-      await user.click(preview.getByRole("button", { name: "Advanced" }));
-      expect(preview.getByRole("group", { name: "Connection mode" })).toBeVisible();
-      expect(preview.getByRole("radio", { name: "Long polling" })).toBeChecked();
-      expect(fetch).toHaveBeenCalledTimes(1);
-      expect(fetch.mock.calls[0][0]).toBe("/__nanobot_components");
-      cleanup();
-    }
-
-    {
-      const user = setupGalleryUser();
-      const source = "nanobot/channels/qq/webui/index.tsx";
-      window.history.replaceState({}, "", `/gallery.html#${new URLSearchParams({ component: source })}`);
-      const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => inventory });
-      vi.stubGlobal("fetch", fetch);
-      render(<Gallery />);
-      await screen.findByRole("heading", { name: "QQConnectFlowView · QQ QR connection" });
-      const preview = within(screen.getByRole("region", { name: "Component preview" }));
-      expect(await preview.findByRole("img", { name: "QQ binding QR code" })).toBeVisible();
-      await user.click(preview.getByRole("button", { name: "Cancel" }));
-      expect(preview.queryByRole("img", { name: "QQ binding QR code" })).not.toBeInTheDocument();
-      await user.click(preview.getByRole("button", { name: "Bind QQ bot" }));
-      expect(await preview.findByRole("img", { name: "QQ binding QR code" })).toBeVisible();
-      await user.click(preview.getByRole("combobox", { name: "QQ connection state" }));
-      await user.click(screen.getByRole("option", { name: "succeeded" }));
-      expect(preview.getByText("Configured")).toBeVisible();
-      expect(preview.queryByText(/Rebinding may interrupt other apps/)).not.toBeInTheDocument();
-      await user.click(preview.getByRole("button", { name: "Rebind bot" }));
-      const confirmation = screen.getByRole("alertdialog", { name: "Rebind bot" });
-      expect(confirmation).toHaveTextContent("Rebinding may interrupt other apps using this QQ bot. If the App Secret is reset, the old secret becomes invalid and those apps need the new secret.");
-      await user.click(within(confirmation).getByRole("button", { name: "Cancel" }));
-      expect(preview.getByText("Configured")).toBeVisible();
-      expect(fetch).toHaveBeenCalledTimes(1);
-      expect(fetch.mock.calls[0][0]).toBe("/__nanobot_components");
-    }
-  }, 20_000);
-
   it("renders the library bento grid by default and navigates to detail view and back", async () => {
     const user = setupGalleryUser();
     renderGallery();
@@ -319,8 +261,8 @@ describe("component-gallery", () => {
     // Searching by subcategory keyword expands matching branches even when collapsed.
     await user.click(screen.getByRole("button", { name: "Collapse all" }));
     const searchbox = screen.getByRole("searchbox", { name: "Search components" });
-    await user.type(searchbox, "telegram");
-    expect(screen.getByRole("link", { name: /^telegram\b/ })).toBeVisible();
+    await user.type(searchbox, "websocket");
+    expect(screen.getByRole("link", { name: /^websocket\b/ })).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Clear search" }));
     expect(searchbox).toHaveValue("");
   }, 20_000);
@@ -567,21 +509,6 @@ describe("gallery-language", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("无法加载组件目录"));
     expect(search).toHaveValue("ThreadComposer");
     expect(fetch).toHaveBeenCalledTimes(1);
-  }, 15_000);
-
-  it("keeps the visible assistant identity when translating existing interaction feedback", async () => {
-    const user = setupGalleryUser();
-    const source = "nanobot/channels/feishu/webui/FeishuAssistantsPanelView.tsx";
-    window.history.replaceState({}, "", `/gallery.html#${new URLSearchParams({ component: source })}`);
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => inventory }));
-    render(<Gallery />);
-    const preview = within(await screen.findByRole("region", { name: "Component preview" }));
-    await user.click(preview.getByRole("switch", { name: "Support assistant assistant" }));
-    expect(await preview.findByText("Support assistant: off")).toBeVisible();
-
-    await chooseChinese();
-
-    expect(preview.getByText("Support assistant：已关闭")).toBeVisible();
   }, 15_000);
 
   it("quietly keeps Preview selection and translates update feedback without executing an update", async () => {

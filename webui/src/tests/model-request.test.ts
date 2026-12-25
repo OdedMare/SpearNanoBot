@@ -9,8 +9,6 @@ import i18n, { loadLocaleResources } from "@/i18n";
 import { resolveModelRequestFailureCopy } from "@/lib/model-request-failure";
 import { browserSafeFaviconUrls, faviconUrls, isGenericRepositoryLogoUrl, logoFallbackUrls, providerBrand, providerLogoSurface } from "@/lib/provider-brand";
 import { COMBINED_PROVIDER_DISPLAY_RANK, DEFERRED_MODEL_LIST_PROVIDERS, DEFERRED_MODEL_LIST_QUERY_MIN_LENGTH, PROVIDER_DISPLAY_RANK, PROVIDER_SEARCH_ALIASES, applyProviderRequestOption, hasHostedSearchTool, isHostedSearchTool, isProviderRequestOptionEnabled, normalizeProviderSearchText, providerDisplayRank, providerRequestOptions, providerSearchAlias, suggestedPresetName } from "../../../packages/client-events/provider-catalog";
-import { channelUiPresentation } from "@/channel-plugins/registry";
-import { channelFieldInputType } from "@/channel-plugins/catalog";
 import { channelIsRunning, channelSetup, channelStatusLabel } from "@/components/settings/channels/ChannelIdentity";
 import { normalizeUsageModel } from "@/lib/usage-model";
 import { usageFormats } from "@/lib/usage-number";
@@ -592,40 +590,6 @@ describe("provider-catalog", () => {
   });
 });
 
-describe("channel-catalog", () => {
-  const SLACK_SOCKET_MODE_MANIFEST = channelUiPresentation("slack")?.setup?.actions?.find(
-    (action) => action.id === "slack-manifest",
-  )?.copyText;
-
-  describe("Slack setup manifest", () => {
-    it("subscribes to required Socket Mode events", () => {
-      for (const event of ["app_mention", "message.channels", "message.groups", "message.im", "message.mpim"]) {
-        expect(SLACK_SOCKET_MODE_MANIFEST, `missing event ${event}`).toContain(`      - ${event}`);
-      }
-    });
-
-    it("requests required bot OAuth scopes", () => {
-      for (const scope of [
-        "app_mentions:read",
-        "channels:history",
-        "channels:read",
-        "chat:write",
-        "files:read",
-        "files:write",
-        "groups:history",
-        "groups:read",
-        "im:history",
-        "im:write",
-        "mpim:history",
-        "reactions:write",
-        "users:read",
-      ]) {
-        expect(SLACK_SOCKET_MODE_MANIFEST, `missing scope ${scope}`).toContain(`      - ${scope}`);
-      }
-    });
-  });
-});
-
 describe("channel-identity", () => {
   function feature(overrides: Partial<NanobotFeatureInfo>): NanobotFeatureInfo {
     return {
@@ -737,87 +701,6 @@ describe("channel-identity", () => {
       expect(setup.manualFields).toBeUndefined();
     });
 
-    it("uses backend defaults and choices with catalog presentation labels", () => {
-      const setup = channelSetup(feature({
-        name: "discord",
-        display_name: "Discord",
-        webui: "webui/index.ts",
-        setup: {
-          fields: [{
-            key: "channels.discord.groupPolicy",
-            field: "groupPolicy",
-            kind: "enum",
-            choices: ["open"],
-            required: false,
-            default_value: "open",
-          }],
-        },
-      }));
-
-      expect(setup.fields).toEqual([
-        expect.objectContaining({
-          key: "channels.discord.groupPolicy",
-          label: "Group rules",
-          defaultValue: "open",
-          options: [{ value: "open", label: "All messages" }],
-        }),
-      ]);
-    });
-
-    it("loads setup copy from the channel-owned locale", () => {
-      const setup = channelSetup(feature({
-        name: "dingtalk",
-        display_name: "DingTalk",
-        webui: "webui/index.ts",
-      }), "zh-CN");
-
-      expect(setup.docsLabel).toBe("打开钉钉配置指南");
-      expect(setup.officialLabel).toBe("打开钉钉开发者后台");
-      expect(setup.fields).toContainEqual(expect.objectContaining({
-        key: "channels.dingtalk.allowFrom",
-        label: "允许用户",
-      }));
-    });
-
-    it("loads custom setup section labels from the channel-owned locale", () => {
-      const setup = channelSetup(feature({
-        name: "email",
-        display_name: "Email",
-        webui: "webui/index.ts",
-      }));
-
-      expect(setup.sectionLabels).toEqual({
-        receiving: "Receiving mail",
-        sending: "Sending mail",
-      });
-    });
-
-    it("avoids false email/url input types on list and mailbox fields and preserves custom boolean radios", () => {
-      expect(channelFieldInputType("postActionMoveMailbox", "string")).toBeUndefined();
-      expect(channelFieldInputType("trustedServiceUrlHosts", "list")).toBeUndefined();
-      expect(channelFieldInputType("fromAddress", "string")).toBe("email");
-      expect(channelFieldInputType("baseUrl", "string")).toBe("url");
-      expect(channelFieldInputType("streamingInterval", "float")).toBe("number");
-
-      const emailSetup = channelSetup(feature({
-        name: "email",
-        display_name: "Email",
-        webui: "webui/index.ts",
-        setup: {
-          fields: [
-            { key: "channels.email.consentGranted", field: "consentGranted", kind: "bool", choices: [], required: true },
-            { key: "channels.email.verifyDkim", field: "verifyDkim", kind: "bool", choices: [], required: false },
-          ],
-        },
-      }));
-      expect(emailSetup.fields?.[0]?.control).toBeUndefined();
-      expect(emailSetup.fields?.[1]?.control).toBe("switch");
-
-      const zhPlugin = channelSetup(feature({
-        setup: { fields: [], official_url: "https://plugin.example/setup" },
-      }), "zh-CN");
-      expect(zhPlugin.officialLabel).toBe("打开官方配置");
-    });
   });
 
   describe("channel runtime state", () => {

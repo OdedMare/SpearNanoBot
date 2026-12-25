@@ -5,6 +5,7 @@ import ssl
 import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from uuid import uuid4
 
 import certifi
@@ -38,6 +39,25 @@ def _isolate_tokenizer(monkeypatch: pytest.MonkeyPatch, byte_encoding: tiktoken.
 @pytest.fixture(autouse=True)
 def _isolate_tool_entry_points(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("nanobot.agent.tools.loader.entry_points", lambda **_kwargs: ())
+
+
+@pytest.fixture(autouse=True)
+def _sample_channel_identities(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Shared session code still accepts plugin channels, though this build bundles only the web one."""
+    from nanobot.webui import session_identity
+
+    titles = {
+        "telegram": "Telegram", "slack": "Slack", "matrix": "Matrix", "discord": "Discord", "weixin": "WeChat",
+        "wecom": "WeCom", "whatsapp": "WhatsApp", "email": "Email", "linear": "Linear", "feishu": "Feishu",
+    }
+    samples = {
+        name: SimpleNamespace(display_name=title, management=SimpleNamespace(multi_instance=name == "feishu"))
+        for name, title in titles.items()
+    }
+    discover = session_identity.discover_plugins
+    monkeypatch.setattr(session_identity, "discover_plugins", lambda: samples | discover())
+    session_identity._channel_titles.cache_clear()
+    session_identity.session_catalog_key_patterns.cache_clear()
 
 
 @pytest.fixture(autouse=True)

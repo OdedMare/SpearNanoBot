@@ -62,7 +62,7 @@ def test_path_classification_policy_union_fixtures_and_worker_archive(tmp_path):
         ("webui/browser/topbar-session-rename.spec.ts", {"webui"}),
         ("webui/test-timings.json", {"webui"}),
         ("webui/package.json", {"webui", "docker"}),
-        ("nanobot/channels/discord/webui/index.ts", {"webui", "docker"}),
+        ("nanobot/channels/websocket/webui/index.ts", {"webui", "docker"}),
         ("tui/package.json", {"tui", "native"}),
         ("tui/scripts/build.ts", {"tui", "native"}),
         ("tui/src/composer/textarea.ts", {"tui"}),

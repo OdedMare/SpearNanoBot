@@ -326,53 +326,6 @@ describe("App layout", () => {
       expect(screen.getByPlaceholderText("Auto")).toHaveValue("ja");
     }
 
-    for (const saved of [true, false]) {
-      await resetAppScenario();
-      const feature = {
-        name: "email", display_name: "Email", type: "channel", webui: "webui/index.ts", enabled: false,
-        configured: true, installed: true, requires_dependencies: false, ready: false, status: "not_enabled",
-        install_supported: true, requires_restart: false, configured_fields: ["channels.email.imapHost"],
-        config_values: { "channels.email.imapHost": "imap.example.test" },
-        setup: { fields: [{ key: "channels.email.imapHost", field: "imapHost", kind: "string", required: true, choices: [] }], requirements: [] },
-      };
-      mockFetchRoutes({ "/api/settings": baseSettingsPayload(),
-        "/api/settings/nanobot-features": { features: [feature], enabled_count: 0 } });
-      let resolveSave!: (value: unknown) => void;
-      let rejectSave!: (error: Error) => void;
-      requestMutationSpy.mockImplementationOnce(() => new Promise((resolve, reject) => { resolveSave = resolve; rejectSave = reject; }));
-      window.history.replaceState(null, "", "/#/channels");
-      render(<App />);
-      await act(async () => {
-        await import("@/components/settings/SettingsView");
-        await import("@/components/settings/channels/ChannelSetupPanel");
-      });
-      fireEvent.click(await screen.findByRole("button", { name: "View Email settings" }));
-      const host = await screen.findByLabelText("IMAP host");
-      fireEvent.focus(host);
-      fireEvent.change(host, { target: { value: "imap.changed.test" } });
-      act(() => {
-        window.history.replaceState(null, "", "/#/new");
-        window.dispatchEvent(new PopStateEvent("popstate"));
-      });
-      await waitFor(() => expect(requestMutationSpy).toHaveBeenCalledWith(
-        "settings.channel.configure", expect.objectContaining({ name: "email", values: { "channels.email.imapHost": "imap.changed.test" } }), 150_000,
-      ));
-      expect(window.location.hash).toBe("#/apps?section=channels");
-      expect(host).toHaveValue("imap.changed.test");
-      await act(async () => {
-        if (saved) resolveSave({ name: "email", saved: true, saved_keys: ["channels.email.imapHost"] });
-        else rejectSave(new Error("Save failed"));
-      });
-      if (saved) {
-        await waitFor(() => expect(window.location.hash).toBe("#/new"));
-        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      } else {
-        expect(window.location.hash).toBe("#/apps?section=channels");
-        expect(host).toHaveValue("imap.changed.test");
-        expect(await screen.findByText("Save failed")).toBeVisible();
-      }
-    }
-
     await resetAppScenario();
     {
       await import("@/components/session/MissionControlView");
@@ -621,7 +574,7 @@ describe("App layout", () => {
       fireEvent.click(within(menu).getByRole("menuitem", { name: /^Apps/ }));
       await act(async () => { await import("@/components/settings/SettingsView"); });
       const sections = await screen.findByRole("group", { name: "Apps" });
-      expect(within(sections).getAllByRole("button").map((button) => button.textContent)).toEqual(["Tools", "Skills", "Channels"]);
+      expect(within(sections).getAllByRole("button").map((button) => button.textContent)).toEqual(["Tools", "Skills"]);
       expect(within(sections).getByRole("button", { name: "Tools" })).toHaveAttribute("aria-pressed", "true");
     }
 
@@ -641,13 +594,6 @@ describe("App layout", () => {
       await screen.findByRole("button", { name: "Tools", pressed: true });
       const search = screen.getByLabelText("Search tools");
       fireEvent.change(search, { target: { value: "mcp" } });
-      fireEvent.click(screen.getByRole("button", { name: "Channels" }));
-      expect(await screen.findByRole("searchbox", { name: "Search channels" })).toBe(search);
-      expect(search).toHaveValue("");
-      expect(window.location.hash).toBe("#/apps?section=channels");
-      expect(within(topBar).getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent("Channels");
-      expect(document.title).toBe("Apps");
-      fireEvent.change(search, { target: { value: "telegram" } });
       search.focus();
 
       act(() => {
@@ -657,8 +603,6 @@ describe("App layout", () => {
       expect(await screen.findByLabelText("Search installed skills")).toBe(search);
       expect(search).toHaveFocus();
       expect(search).toHaveValue("");
-      fireEvent.click(screen.getByRole("button", { name: "Channels" }));
-      expect(await screen.findByRole("searchbox", { name: "Search channels" })).toHaveValue("telegram");
       fireEvent.click(screen.getByRole("button", { name: "Tools" }));
       expect(await screen.findByLabelText("Search tools")).toHaveValue("mcp");
     }

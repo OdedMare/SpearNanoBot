@@ -6,26 +6,7 @@ import { registeredChannelUiContributions } from "@/channel-plugins/registry";
 import { loadAllLocaleResources } from "@/i18n";
 import { supportedLocales } from "@/i18n/config";
 
-const expectedChannels = [
-  "dingtalk",
-  "discord",
-  "email",
-  "feishu",
-  "linear",
-  "matrix",
-  "mattermost",
-  "msteams",
-  "napcat",
-  "qq",
-  "signal",
-  "slack",
-  "telegram",
-  "websocket",
-  "wecom",
-  "weixin",
-  "whatsapp",
-  "whatsapp_agent",
-];
+const expectedChannels = ["websocket"];
 
 function flatten(value: unknown, prefix = ""): Map<string, string> {
   const entries = new Map<string, string>();

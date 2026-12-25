@@ -129,7 +129,7 @@ export function useSystemSettingsEffects({
   useEffect(() => {
     if (
       !pageVisible
-      || !["channels", "models", "browser", "image", "voice", "memory", "capabilities", "runtime"].includes(activeSection)
+      || !["models", "browser", "image", "voice", "memory", "capabilities", "runtime"].includes(activeSection)
     ) {
       return;
     }
@@ -164,21 +164,8 @@ export function useSystemSettingsEffects({
       }
     };
     void refresh(true);
-    const interval = activeSection === "channels"
-      ? window.setInterval(() => void refresh(false), 5000)
-      : null;
-    const refreshOnFocus = () => {
-      if (activeSection === "channels" && document.visibilityState !== "hidden") {
-        void refresh(false);
-      }
-    };
-    window.addEventListener("focus", refreshOnFocus);
-    document.addEventListener("visibilitychange", refreshOnFocus);
     return () => {
       cancelled = true;
-      if (interval !== null) window.clearInterval(interval);
-      window.removeEventListener("focus", refreshOnFocus);
-      document.removeEventListener("visibilitychange", refreshOnFocus);
     };
   }, [activeSection, getToken, pageVisible, latestSettings, applyRestartState]);
 

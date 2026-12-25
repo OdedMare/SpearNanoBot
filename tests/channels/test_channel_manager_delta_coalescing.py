@@ -18,7 +18,6 @@ from nanobot.bus.outbound_events import (
 from nanobot.bus.queue import MessageBus
 from nanobot.channels.base import BaseChannel
 from nanobot.channels.manager import ChannelManager
-from nanobot.channels.mattermost.runtime import MattermostChannel
 from nanobot.config.schema import Config
 
 
@@ -308,12 +307,12 @@ class TestProgressFiltering:
 
         manager.config.channels.send_progress = False
         manager.config.channels.send_tool_hints = False
-        channel = manager._build_channel(MattermostChannel, {"enabled": True})
+        channel = manager._build_channel(MockChannel, {"enabled": True})
         assert channel.send_progress is False
         assert channel.send_tool_hints is False
 
         opted_in = manager._build_channel(
-            MattermostChannel,
+            MockChannel,
             {"enabled": True, "sendProgress": True, "sendToolHints": True},
         )
         assert opted_in.send_progress is True

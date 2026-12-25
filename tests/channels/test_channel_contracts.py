@@ -29,7 +29,7 @@ from nanobot.channels.contracts import (
     resolve_channel_action_target,
 )
 from nanobot.channels.plugin import ChannelPlugin
-from nanobot.channels.registry import discover_plugins, load_channel_plugin
+from nanobot.channels.registry import discover_plugins
 
 
 class _SingleChannel(BaseChannel):
@@ -85,7 +85,6 @@ _SINGLE_PLUGIN = ChannelPlugin(
 
 def test_management_spec_discovery_and_action_targets() -> None:
     assert _SINGLE_PLUGIN.management.multi_instance is False
-    assert load_channel_plugin("feishu").management.multi_instance is True
 
     for callback in (
         "instance_specs",
@@ -174,28 +173,6 @@ def test_channel_instance_contract_round_trip_and_validation() -> None:
             {"enabled": True, "token": "saved"},
             "default",
             {"default"},
-        ),
-        (
-            "feishu-multi-instance",
-            load_channel_plugin("feishu"),
-            {
-                "instances": [
-                    {
-                        "id": "default",
-                        "enabled": True,
-                        "appId": "cli_default",
-                        "appSecret": "secret",
-                    },
-                    {
-                        "id": "product",
-                        "enabled": True,
-                        "appId": "cli_product",
-                        "appSecret": "secret",
-                    },
-                ]
-            },
-            "product",
-            {"default", "product"},
         ),
     ]
     for case_id, plugin, section, target_id, expected_ids in round_trip_cases:
@@ -383,87 +360,6 @@ def test_channel_feature_instances_and_setup_contract() -> None:
             {"alternatives": [["channels.setup_contract.token"]]},
         ],
     }
-
-
-def test_feishu_duplicate_app_identity_contracts() -> None:
-    feishu = load_channel_plugin("feishu")
-
-    duplicate_enabled = {
-        "instances": [
-            {
-                "id": "default",
-                "enabled": True,
-                "appId": "cli_same",
-                "appSecret": "secret",
-                "domain": "feishu",
-            },
-            {
-                "id": "assistant-copy",
-                "enabled": True,
-                "appId": "cli_same",
-                "appSecret": "secret",
-                "domain": "feishu",
-            },
-        ]
-    }
-    assert [spec.instance_id for spec in channel_instance_specs(feishu, duplicate_enabled)] == [
-        "default"
-    ]
-    feature_instances = channel_feature_instances(
-        feishu,
-        duplicate_enabled,
-        setup_spec=channel_setup_spec("feishu"),
-    )
-    assert feature_instances is not None
-    assert [(item["id"], item["enabled"]) for item in feature_instances] == [
-        ("default", True),
-        ("assistant-copy", False),
-    ]
-
-    disabled_first = {
-        "instances": [
-            {
-                "id": "default",
-                "enabled": False,
-                "appId": "cli_same",
-                "appSecret": "secret-a",
-                "domain": "feishu",
-            },
-            {
-                "id": "assistant-copy",
-                "enabled": True,
-                "appId": "cli_same",
-                "appSecret": "secret-b",
-                "domain": "feishu",
-            },
-        ]
-    }
-    assert [spec.instance_id for spec in channel_instance_specs(feishu, disabled_first)] == [
-        "assistant-copy"
-    ]
-
-    both_enabled = {
-        "instances": [
-            {
-                "id": "default",
-                "enabled": True,
-                "appId": "cli_same",
-                "appSecret": "secret-a",
-            },
-            {
-                "id": "assistant-copy",
-                "enabled": True,
-                "appId": "cli_same",
-                "appSecret": "secret-b",
-            },
-        ]
-    }
-    updated = channel_set_config_enabled(feishu, both_enabled, False, instance_id="assistant-copy")
-    assert [instance["id"] for instance in updated["instances"]] == ["default", "assistant-copy"]
-    assert updated["instances"][0]["appSecret"] == "secret-a"
-    assert updated["instances"][1]["appId"] == "cli_same"
-    assert updated["instances"][1]["appSecret"] == "secret-b"
-    assert updated["instances"][1]["enabled"] is False
 
 
 def test_probe_tcp_connects_to_the_validated_ip(monkeypatch: pytest.MonkeyPatch) -> None:

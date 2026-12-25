@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, screen, render, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi, onTestFinished, beforeEach } from "vitest";
-import type { CliAppInfo, McpPresetInfo, NanobotFeatureInfo, ProviderModelsPayload } from "@/lib/types";
+import type { CliAppInfo, McpPresetInfo, ProviderModelsPayload } from "@/lib/types";
 import type { NanobotClient } from "@/lib/nanobot-client";
 import { invalidateToolsCatalog, TOOLS_CATALOG_TTL_MS } from "@/lib/tools-catalog-cache";
 import { CLI_APPS_REFRESH_RETRY_MS } from "@/components/settings/system/AppsSettings";
@@ -31,11 +31,6 @@ describe("catalog-loading", () => {
     install_supported: false, installed: true, configured: true, enabled: false,
     available: false, status: "disabled", required_fields: [], source: "agent-plugin",
     docs_url: "", note: "", connection_summary: "",
-  };
-  const channel: NanobotFeatureInfo = {
-    name: "discord", display_name: "Discord", type: "channel", installed: true,
-    configured: false, enabled: false, ready: false, status: "not_enabled",
-    install_supported: true, requires_restart: false,
   };
 
   describe("catalog loading", () => {
@@ -189,7 +184,7 @@ describe("catalog-loading", () => {
       expect(screen.queryByRole("status", { name: "Loading apps" })).not.toBeInTheDocument();
     });
 
-    it.each(["apps", "channels"] as const)("reports a failed %s read without claiming an empty catalog", async (section) => {
+    it.each(["apps"] as const)("reports a failed %s read without claiming an empty catalog", async (section) => {
       vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
         if (url === "/api/settings") return jsonResponse(settingsPayload());
@@ -203,30 +198,6 @@ describe("catalog-loading", () => {
       expect(screen.queryByText("No channels match this filter")).not.toBeInTheDocument();
     });
 
-    it("shows Channels placeholders until the first response and preserves rows on a focus refresh", async () => {
-      const initial = deferred<Response>();
-      const refresh = deferred<Response>();
-      const fetchFeatures = vi.fn().mockReturnValueOnce(initial.promise).mockReturnValue(refresh.promise);
-      vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => (
-        String(input) === "/api/settings/nanobot-features"
-          ? fetchFeatures() : Promise.resolve(jsonResponse(settingsPayload()))
-      )));
-      renderSettingsView({ initialSection: "channels", initialSettings: settingsPayload() });
-      expect(screen.getByRole("status", { name: "Loading channels" })).toHaveAttribute("aria-busy", "true");
-      fireEvent.change(screen.getByRole("searchbox", { name: "Search channels" }), {
-        target: { value: "discord" },
-      });
-      await act(async () => { initial.resolve(jsonResponse({ features: [channel], enabled_count: 0 })); });
-      expect(screen.getByRole("button", { name: "View Discord settings" })).toBeInTheDocument();
-      expect(screen.queryByRole("status", { name: "Loading channels" })).not.toBeInTheDocument();
-
-      act(() => { window.dispatchEvent(new Event("focus")); });
-      expect(fetchFeatures).toHaveBeenCalledTimes(2);
-      expect(screen.getByRole("button", { name: "View Discord settings" })).toBeInTheDocument();
-      expect(screen.queryByRole("status", { name: "Loading channels" })).not.toBeInTheDocument();
-      await act(async () => { refresh.resolve(jsonResponse({ features: [], enabled_count: 0 })); });
-      expect(screen.getByText("No channels match this filter")).toBeInTheDocument();
-    });
   });
 });
 

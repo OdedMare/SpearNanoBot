@@ -209,54 +209,6 @@ describe("App layout", () => {
 
     await resetAppScenario();
     {
-      let requests = [
-        { code: "ABCD-EFGH", channel: "feishu", sender_id: "alice-42", delivery_status: "sent" },
-      ];
-      mockFetchRoutes({
-        "/api/settings": baseSettingsPayload(),
-        "/api/settings/pairing": () => ({ requests }),
-        "/api/settings/nanobot-features": { features: [], enabled_count: 0 },
-      });
-      requestMutationSpy.mockImplementation(async (action: string, params: Record<string, unknown>) => {
-        if (action === "settings.pairing.deny" && params.code === "ABCD-EFGH") {
-          requests = [];
-          return { requests };
-        }
-        return {};
-      });
-
-      window.history.replaceState(null, "", "/#/channels");
-      render(<App />);
-      await act(async () => {
-        await import("@/components/settings/SettingsView");
-      });
-      const popup = await screen.findByRole("dialog", { name: "Pair account" });
-      expect(within(popup).getByText("Feishu: alice-42")).toBeVisible();
-
-      fireEvent.click(within(popup).getByRole("button", { name: "Handle later" }));
-      expect(screen.queryByRole("dialog", { name: "Pair account" })).not.toBeInTheDocument();
-
-      const pendingBadge = await screen.findByRole("button", { name: "Pending pairing (1)" });
-      expect(pendingBadge).toBeVisible();
-      fireEvent.click(pendingBadge);
-
-      const reopened = await screen.findByRole("dialog", { name: "Pair account" });
-      expect(within(reopened).getByText("Feishu: alice-42")).toBeVisible();
-      fireEvent.click(within(reopened).getByRole("button", { name: "Deny" }));
-      expect(requestMutationSpy).not.toHaveBeenCalled();
-      fireEvent.click(within(reopened).getByRole("button", { name: "Confirm deny" }));
-
-      await waitFor(() => expect(requestMutationSpy).toHaveBeenCalledWith(
-        "settings.pairing.deny",
-        { code: "ABCD-EFGH" },
-        expect.any(Number),
-      ));
-      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Pair account" })).not.toBeInTheDocument());
-      expect(screen.queryByRole("button", { name: /Pending pairing/ })).not.toBeInTheDocument();
-    }
-
-    await resetAppScenario();
-    {
       vi.useFakeTimers();
       try {
         let delivery_status = "failed";
@@ -661,7 +613,7 @@ describe("App layout", () => {
       fireEvent.click(screen.getByRole("button", { name: "Close" }));
       expect(screen.getByText("WeChat quiz")).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: /WeChat quiz/ }));
-      expect(screen.getByText("WeChat")).toBeInTheDocument();
+      expect(screen.getByText("weixin")).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Close" }));
       expect(screen.queryByText("weixin:wx-chat")).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /dream/ })).not.toBeInTheDocument();

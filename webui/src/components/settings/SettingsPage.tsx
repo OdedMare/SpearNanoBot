@@ -53,7 +53,6 @@ import {
   AutomationEditDialog,
   AutomationsSettings,
 } from "@/components/settings/system/AutomationsSettings";
-import { ChannelsSettings } from "@/components/settings/system/ChannelsSettings";
 import { RUNTIME_CONFIG_FIELDS, type RuntimeConfigPage } from "@/components/settings/system/runtime-config-fields";
 import { RuntimeConfigSettings } from "@/components/settings/system/RuntimeConfigSettings";
 import { isManagedDesktopWindow } from "@/lib/runtime";
@@ -124,7 +123,6 @@ export function SettingsPage({
   const { client, webuiCapabilities } = useClient();
   const [dialogLayoutAnchor, setDialogLayoutAnchor] = useState<HTMLDivElement | null>(null);
   const [mcpSetupName, setMcpSetupName] = useState<string | null>(null);
-  const [channelsQuery, setChannelsQuery] = useState("");
   const skillsSearch = useSkillsCatalogSearch();
   const presetDeletedCallback = useRef<(() => void) | null>(null);
   const [providerPanel, setProviderPanel] = useState<ProviderSettingsEntry | null>(null);
@@ -176,7 +174,6 @@ export function SettingsPage({
     transcriptionDirty,
   } = controller;
   const deletion = useAutomationDeletion();
-  const channelSearch = useSettledSearch(channelsQuery);
   const appsSearch = useSettledSearch(systemState.appsQuery);
   const installedSearch = useSettledSearch(skillsSearch.view === "installed" ? skillsSearch.search.value : "");
   const catalogSearchRef = useRef<HTMLInputElement>(null);
@@ -189,27 +186,11 @@ export function SettingsPage({
   const restartReasons = settings?.restart_required_reasons ?? [];
   const restartReasonKey = settings?.requires_restart ? restartReasons.join("|") : null;
   useEffect(() => { if (!settings?.requires_restart) setDismissedRestartKey(null); }, [settings?.requires_restart]);
-  const hasPendingChannelRestart = Boolean(
-    restartReasons.length
-    && featureCatalog.some((feature) => (
-      feature.type === "channel"
-      && feature.settings_visible !== false
-      && (
-        restartReasons.includes(`feature:${feature.name}`)
-        || restartReasons.includes(`channel:${feature.name}`)
-      )
-    )),
-  );
   const showDesktopRestartToast =
     showSidebar && !mobile && pendingExit === null && Boolean(settings?.requires_restart)
-    && dismissedRestartKey !== restartReasonKey
-    && !(activeSection === "channels" && hasPendingChannelRestart);
+    && dismissedRestartKey !== restartReasonKey;
   const hasManualDrafts = useRef(controller.runtimeConfigState.hasManualDrafts);
   hasManualDrafts.current = controller.runtimeConfigState.hasManualDrafts;
-  const channelCompletion = useRef<(() => Promise<boolean>) | null>(null);
-  const registerChannelCompletion = useCallback((handler: (() => Promise<boolean>) | null) => {
-    channelCompletion.current = handler;
-  }, []);
   const editOwners = new Map<SettingsSectionKey, SectionEditOwner[]>([
     ["models", [controller.modelEdits]],
     ["runtime", [controller.runtimeConfigState.editOwner("runtime")]],
@@ -231,15 +212,12 @@ export function SettingsPage({
         return { section, ok: results.every(Boolean) };
       }),
     );
-    const channelOk = await (channelCompletion.current?.() ?? true);
     const failed = sectionResults.find((entry) => !entry.ok);
     if (failed) return { ok: false, failedSection: failed.section };
-    if (!channelOk) return { ok: false, failedSection: "channels" };
     return { ok: true };
   }, []);
   const needsCompletion = useCallback(() => {
-    return Boolean(channelCompletion.current) ||
-      [...latestEditOwners.current.values()].flat().some((edits) => edits.needsCompletion());
+    return [...latestEditOwners.current.values()].flat().some((edits) => edits.needsCompletion());
   }, []);
   const focusFirstInvalidField = useCallback(() => {
     window.requestAnimationFrame(() => {
@@ -255,13 +233,12 @@ export function SettingsPage({
     }
     const currentGroup: SettingsSectionKey = isCapabilitySection(activeSection) ? "capabilities" : activeSection;
     const owners = editOwners.get(currentGroup) ?? [];
-    const channel = activeSection === "channels" ? channelCompletion.current : null;
-    if (!channel && !owners.some((edits) => edits.needsCompletion())) {
+    if (!owners.some((edits) => edits.needsCompletion())) {
       selectSectionNow(section);
       onSelected?.();
       return;
     }
-    void Promise.all([...owners.map((edits) => edits.commit()), channel?.() ?? true]).then((results) => {
+    void Promise.all(owners.map((edits) => edits.commit())).then((results) => {
       if (results.every(Boolean)) {
         selectSectionNow(section);
         onSelected?.();
@@ -694,33 +671,6 @@ export function SettingsPage({
           localPrefs={localPrefs} onChangeLocalPrefs={setLocalPrefs} />;
       case "notifications":
         return <NotificationSettings localPrefs={localPrefs} onChangeLocalPrefs={setLocalPrefs} />;
-      case "channels":
-        return (
-          <ChannelsSettings
-            query={channelSearch.query} searchPending={channelSearch.pending}
-            onBeforeCloseChange={registerChannelCompletion}
-            onConfigureMcp={(name) => {
-              setMcpSetupName(name);
-              systemState.setAppsQuery(name);
-              selectSection("apps");
-            }}
-            token={token}
-            nanobotFeatures={systemState.nanobotFeatures}
-            loading={systemState.nanobotFeaturesLoading}
-            actionKey={systemState.nanobotFeatureAction}
-            chatAppsDocsUrl={settings?.docs?.chat_apps_url}
-            showBrandLogos={localPrefs.brandLogos}
-            error={systemState.nanobotFeaturesError}
-            restartReasons={settings?.restart_required_reasons ?? []}
-            onAction={systemActions.handleNanobotFeatureAction}
-            onFeaturesUpdate={systemActions.applyFeatureAction}
-            onDismissStatus={() => {
-              systemState.setNanobotFeaturesError(null);
-            }}
-            onRestart={restartViaSettingsSurface}
-            isRestarting={restartInProgress}
-          />
-        );
       case "apps":
         return (
             <AppsCatalogPage
@@ -829,13 +779,7 @@ export function SettingsPage({
       ...(skillsSearch.view === "installed" ? installedSearch.inputProps : {}),
       onClear: () => { skillsSearch.clear(); catalogSearchRef.current?.focus(); },
     }
-    : activeSection === "channels" ? {
-      type: "search", ...channelSearch.inputProps,
-      value: channelsQuery,
-      onChange: (event: React.ChangeEvent<HTMLInputElement>) => setChannelsQuery(event.target.value),
-      onClear: () => { setChannelsQuery(""); catalogSearchRef.current?.focus(); },
-      placeholder: t("settings.channels.search"),
-    } : activeSection === "apps" ? {
+    : activeSection === "apps" ? {
       ...appsSearch.inputProps, value: systemState.appsQuery,
       onChange: (event: React.ChangeEvent<HTMLInputElement>) => systemState.setAppsQuery(event.target.value),
       onClear: () => { systemState.setAppsQuery(""); catalogSearchRef.current?.focus(); },
@@ -843,7 +787,7 @@ export function SettingsPage({
     } : null;
   const localSection = activeSection === "appearance" || activeSection === "notifications";
   const sectionReady = localSection || settings !== null || activeSection === "skills" || activeSection === "apps"
-    || activeSection === "channels" || activeSection === "automations";
+    || activeSection === "automations";
   const showPageActionError = Boolean(error && (!localSection || settings !== null));
   useEffect(() => {
     errorToastRef.current?.dismiss();
@@ -1133,7 +1077,6 @@ export function SettingsPage({
                   options={[
                     { value: "apps", label: t("settings.apps.featured") },
                     { value: "skills", label: t("settings.nav.skills") },
-                    { value: "channels", label: t("settings.nav.channels") },
                   ]}
                 />
               ) : null}

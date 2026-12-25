@@ -218,7 +218,7 @@ test("loads visible brand icons, caches/refreshes catalogs, reveals hidden MCP t
   }
 });
 
-test("keeps Apps section controls usable on narrow screens across supported locales, and keeps navigation/channel/skeleton geometry stable", async ({ context, baseURL }) => {
+test("keeps Apps section controls usable on narrow screens across supported locales, and keeps navigation/channel/skeleton geometry stable", async ({ context }) => {
   test.setTimeout(120_000);
   {
     const page = await context.newPage();
@@ -256,7 +256,7 @@ test("keeps Apps section controls usable on narrow screens across supported loca
         await expect(types).toHaveCount(4);
         if (await status.isChecked()) await status.click();
         await expect(status).not.toBeChecked();
-        await expectControlsFit(8);
+        await expectControlsFit(7);
         const cli = types.nth(1);
         await cli.locator("..").click();
         await expect(cli).toBeChecked();
@@ -275,19 +275,13 @@ test("keeps Apps section controls usable on narrow screens across supported loca
         await sections.nth(1).click();
         const installedRadio = controls.getByRole("radio").nth(0);
         if (!await installedRadio.isChecked()) await installedRadio.locator("..").click();
-        await expectControlsFit(8);
+        await expectControlsFit(7);
         const marketplace = controls.getByRole("radio").nth(1);
         await marketplace.locator("..").click();
         await expect(marketplace).toBeFocused();
         await expect(marketplace).toBeChecked();
-        await expectControlsFit(8);
+        await expectControlsFit(7);
 
-        await sections.nth(2).click();
-        if (await status.isChecked()) await status.click();
-        await expectControlsFit(4);
-        await status.locator("..").locator(":scope > span").click();
-        await expect(status).toBeChecked();
-        await expect(status).toBeFocused();
       }
       await setLocale(page, "en");
     } finally {
@@ -320,7 +314,7 @@ test("keeps Apps section controls usable on narrow screens across supported loca
         await tools.click();
         const wide = width >= 800;
         let toolsSearch: Awaited<ReturnType<typeof catalogGeometry>>[0] | undefined;
-        const names = ["Tools", "Skills", "Channels"];
+        const names = ["Tools", "Skills"];
         for (const [index, name] of names.entries()) {
           await expect(selected).toHaveText(name);
           await expect(selected).toBeFocused();
@@ -377,103 +371,13 @@ test("keeps Apps section controls usable on narrow screens across supported loca
   {
     const page = await context.newPage();
     try {
-      await page.setViewportSize({ width: 320, height: 800 });
-      const origin = new URL(baseURL!).origin;
-      const externalImages: string[] = [];
-      await page.route(url => url.origin !== origin, route => {
-        if (route.request().resourceType() === "image") externalImages.push(route.request().url());
-        return route.abort();
-      });
-      await page.route("**/api/settings/nanobot-features", route => route.fulfill({ json: {
-        enabled_count: 1,
-        features: [{
-          name: "whatsapp_agent", display_name: "WhatsApp Agent Platform", type: "channel",
-          enabled: true, installed: true, runtime_status: "failed", status: "enabled",
-          install_supported: false, requires_restart: false,
-        }, {
-          name: "telegram", display_name: "Telegram", type: "channel",
-          enabled: false, installed: false, status: "not_installed",
-          install_supported: true, requires_dependencies: true, requires_restart: false,
-        }, {
-          name: "email", display_name: "Email", type: "channel",
-          enabled: false, installed: true, configured: false, status: "not_enabled",
-          install_supported: false, requires_restart: false,
-        }, ...[
-          ["linear", "Linear"], ["mattermost", "Mattermost"], ["qq", "QQ"], ["slack", "Slack"],
-        ].map(([name, display_name]) => ({
-          name, display_name, type: "channel",
-          enabled: false, installed: true, status: "not_enabled",
-          install_supported: false, requires_restart: false,
-        }))],
-      } }));
-      await page.goto("/browser/fixture.html?case=tools-catalog&layout&section=channels&lang=en");
-      const name = page.getByRole("heading", { name: "WhatsApp Agent Platform", exact: true });
-      await expect(name).toBeVisible();
-      const settings = page.getByRole("button", { name: /View WhatsApp Agent Platform/ });
-      await expect(settings).toHaveAccessibleDescription("Failed");
-      expect(await name.evaluate(element => element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight)).toBe(true);
-      const mark = page.locator("[data-testid=channel-logo-whatsapp_agent] img");
-      await expect.poll(() => mark.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-
-      const dialog = page.getByRole("dialog", { name: "Channels" });
-      await settings.click();
-      await expect(dialog).toBeFocused();
-      await dialog.getByRole("button", { name: "Close", exact: true }).click();
-      await expect(settings).toBeFocused();
-
-      const enabledOnly = page.getByRole("switch", { name: "Enabled only" });
-      await expect(enabledOnly).toBeChecked();
-      await enabledOnly.click();
-      await expect(enabledOnly).not.toBeChecked();
-      await expect(enabledOnly).toBeFocused();
-      for (const channel of ["linear", "mattermost", "qq"]) {
-        const image = page.getByTestId(`channel-logo-${channel}`).locator("img");
-        await image.scrollIntoViewIfNeeded();
-        await expect(image).toHaveAttribute("src", `/brand/channels/${channel}.svg`);
-        await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-      }
-      const slackMark = page.getByTestId("channel-logo-slack");
-      await slackMark.scrollIntoViewIfNeeded();
-      await expect(slackMark.locator('svg[data-icon="message-more"]')).toBeVisible();
-      const emailSwitch = page.getByRole("switch", { name: /Email/ });
-      await emailSwitch.click();
-      await expect(dialog).toBeFocused();
-      await page.keyboard.press("Escape");
-      await expect(emailSwitch).toBeFocused();
-
-      const telegram = page.getByRole("button", { name: /View Telegram/ });
-      const install = page.getByRole("button", { name: "Install Telegram" });
-      await telegram.click();
-      await expect(dialog).toBeFocused();
-      await expect(dialog.getByRole("button", { name: "Install dependencies" })).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(telegram).toBeFocused();
-      await install.click();
-      const confirmDialog = page.getByRole("dialog", { name: "Install support for Telegram?" });
-      await expect(confirmDialog).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(confirmDialog).toBeHidden();
-
-      const skills = page.getByRole("group", { name: "Apps" }).getByRole("button", { name: "Skills" });
-      await skills.click();
-      await expect(page.getByLabel("Search installed skills")).toBeVisible();
-      await expect(skills).toBeFocused();
-      expect(externalImages).toEqual([]);
-    } finally {
-      await page.close();
-    }
-  }
-
-  {
-    const page = await context.newPage();
-    try {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.route("**/api/settings/cli-apps", route => route.fulfill({ json: { apps: [], installed_count: 0 } }));
       await page.route("**/api/settings/mcp-presets", route => route.fulfill({ json: { presets: [], installed_count: 0 } }));
       await page.route("**/api/settings/nanobot-features", route => route.fulfill({ json: { features: [], enabled_count: 0 } }));
       await page.route("**/api/webui/automations", route => route.fulfill({ json: { jobs: [] } }));
 
-      for (const section of ["apps", "skills", "channels"]) {
+      for (const section of ["apps", "skills"]) {
         const url = `/browser/fixture.html?case=tools-catalog&layout&section=${section}&lang=en`;
         await page.goto(url);
         await expect(page.locator(".catalog-search input")).toBeVisible();

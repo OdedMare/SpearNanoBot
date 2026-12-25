@@ -9,7 +9,6 @@ type ReadingSize = (typeof readingSizes)[number];
 type Box = { x: number; y: number; width: number; height: number };
 
 const catalogRows = {
-  channels: [".settings-list-row", ".settings-list-row"],
   apps: ["article > .group", ".px-3.py-3"],
   cli: [".apps-catalog-row", ".px-3.py-3"],
   skills: ["button:has(h3)", ".px-2.py-3"],
@@ -80,8 +79,7 @@ for (const width of [390, 1440]) {
             search: await box(page.locator(".catalog-search input")),
             controls: await box(page.locator(".catalog-controls")),
             row: await box(loaded),
-            icon: await box(surface === "channels" ? loaded.locator('[data-testid^="channel-logo"]')
-              : loaded.locator(surface === "apps" ? ":scope > :first-child > :first-child" : ":scope > :first-child")),
+            icon: await box(loaded.locator(surface === "apps" ? ":scope > :first-child > :first-child" : ":scope > :first-child")),
             title: await box(loaded.locator("h3")),
             action: width === 1440 || surface !== "skills" ? await box(loaded.locator(":scope > :last-child")) : null,
           };

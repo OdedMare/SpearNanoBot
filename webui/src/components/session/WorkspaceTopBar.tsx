@@ -14,7 +14,6 @@ import {
   ComposeIcon,
   CornerDownRight,
   Globe2,
-  MessageCircleMore,
   MoreHorizontal,
   Pencil,
   PromptNavigationIcon,
@@ -147,7 +146,6 @@ export interface WorkspaceTopBarProps {
   onOpenSearch: () => void;
   onOpenApps: () => void;
   onOpenSkills?: () => void;
-  onOpenChannels?: () => void;
   onOpenAutomations: () => void;
   onOpenSettings: () => void;
   onOpenUpdates?: () => void;
@@ -187,7 +185,6 @@ export function WorkspaceTopBar({
   onOpenSearch,
   onOpenApps,
   onOpenSkills,
-  onOpenChannels,
   onOpenAutomations,
   onOpenSettings,
   onOpenUpdates,
@@ -515,16 +512,14 @@ export function WorkspaceTopBar({
   );
 
   const currentSurfaceKey = view === "apps"
-    ? (activeSettingsSection === "skills" || activeSettingsSection === "channels" ? activeSettingsSection : "apps")
+    ? (activeSettingsSection === "skills" ? "skills" : "apps")
     : view;
   const openSkills = onOpenSkills ?? onOpenApps;
-  const openChannels = onOpenChannels ?? onOpenApps;
   const surfaces = [
     ...(onBackToChat ? [{ id: "chat", label: t("settings.backToChat"), onClick: onBackToChat }] : []),
     { id: "overview", label: homeHintLabel, onClick: () => onOpenOverview("all") },
     { id: "apps", label: t("sidebar.apps"), onClick: onOpenApps },
     { id: "skills", label: t("settings.nav.skills"), onClick: openSkills },
-    { id: "channels", label: t("settings.nav.channels"), onClick: openChannels },
     { id: "automations", label: t("sidebar.automations"), onClick: onOpenAutomations },
     ...(hostPicker || view === "remote" ? [{ id: "remote", label: t("remote.title"), onClick: view === "remote" ? undefined : hostPicker?.manage }] : []),
     { id: "settings", label: t("sidebar.settings"), onClick: onOpenSettings },
@@ -1115,15 +1110,6 @@ export function WorkspaceTopBar({
                 </>
               ) : null}
 
-              <DropdownMenuItem
-                aria-current={currentSurfaceKey === "channels" ? "page" : undefined}
-                onSelect={openChannels}
-                className={cn(currentSurfaceKey === "channels" && "font-medium text-foreground")}
-              >
-                <MessageCircleMore className="h-3.5 w-3.5" />
-                <span className="min-w-0 flex-1 truncate">{t("settings.nav.channels")}</span>
-                {currentSurfaceKey === "channels" ? <Check className="h-3.5 w-3.5 shrink-0" aria-hidden /> : null}
-              </DropdownMenuItem>
               <DropdownMenuItem
                 aria-current={currentSurfaceKey === "apps" ? "page" : undefined}
                 aria-keyshortcuts={mobile ? undefined : sidebarShortcutAria("apps")}

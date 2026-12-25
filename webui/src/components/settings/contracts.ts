@@ -4,14 +4,14 @@ export type SettingsExitGuard = (leave: () => void, options?: { promptRestart?: 
 
 export const SETTINGS_SECTION_KEYS = [
   "overview", "usage", "about", "appearance", "notifications", "models", "capabilities", "image", "voice",
-  "browser", "channels", "apps", "automations", "memory", "skills", "runtime", "advanced",
+  "browser", "apps", "automations", "memory", "skills", "runtime", "advanced",
 ] as const;
 export type SettingsSectionKey = typeof SETTINGS_SECTION_KEYS[number];
 
-export type AppsSectionKey = "apps" | "skills" | "channels";
+export type AppsSectionKey = "apps" | "skills";
 
 export function isAppsSection(section: SettingsSectionKey): section is AppsSectionKey {
-  return section === "apps" || section === "skills" || section === "channels";
+  return section === "apps" || section === "skills";
 }
 
 export function isCapabilitySection(section: SettingsSectionKey): boolean {

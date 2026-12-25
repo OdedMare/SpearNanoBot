@@ -1,7 +1,5 @@
 import { useLayoutEffect, useState } from "react";
 
-import { LinearMemberAccessView } from "../../nanobot/channels/linear/webui/LinearMemberAccessView";
-import type { LinearMembersPayload } from "../../nanobot/channels/linear/webui/types";
 import { RemoteConnectionsPage } from "@/components/remote/RemoteConnectionsPage";
 import { RemoteContext } from "@/components/remote/remote-context";
 import { StartupSkeleton } from "@/components/StartupSkeleton";
@@ -28,10 +26,6 @@ const jobs: SessionAutomationJob[] = names.slice(0, 3).map((name, index) => ({
 const skill: SkillDetail = {
   name: "project-review", description: "Review the repository and summarize actionable changes.", source: "builtin", available: true, enabled: true,
   requirements: { bins: [], env: [], missing_bins: [], missing_env: [] }, raw_markdown: "# Project review\n\nRead the repository instructions before reviewing changes.",
-};
-const members: LinearMembersPayload = {
-  session_id: "", status: "members", organization_id: "preview", legacy_allow_all: false,
-  members: names.slice(0, 3).map((_, index) => ({ id: `member-${index}`, name: ["Alex Chen", "Morgan Lee", "Sam Rivera"][index], teams: [], allowed: index === 0 })),
 };
 const previewSettings: SettingsPayload = {
   ...settings,
@@ -91,13 +85,13 @@ function SkeletonPreview() {
     <nav style={{ position: "sticky", top: 0, zIndex: 100, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, padding: "12px 16px" }} className="border-b bg-background text-sm" aria-label="Skeleton preview controls">
       <span className="font-medium">首载骨架验收</span>
       <select aria-label="Surface" value={surface} onChange={(event) => setSurface(event.target.value)} className="rounded border bg-background p-1">
-        {["settings", "automations", "skill-detail", "session-jobs", "linear-members"].map((name) => <option key={name}>{name}</option>)}
+        {["settings", "automations", "skill-detail", "session-jobs"].map((name) => <option key={name}>{name}</option>)}
       </select>
       <select aria-label="State" value={state} onChange={(event) => setState(event.target.value)} className="rounded border bg-background p-1">
         {["loading", "loaded", "refresh", "error"].map((name) => <option key={name}>{name}</option>)}
       </select>
       {surface === "settings" ? <select aria-label="Section" value={section} onChange={(event) => setSection(event.target.value as SettingsSectionKey)} className="rounded border bg-background p-1">
-        {["overview", "appearance", "models", "capabilities", "runtime", "advanced", "about", "channels", "apps", "skills", "automations"].map((name) => <option key={name}>{name}</option>)}
+        {["overview", "appearance", "models", "capabilities", "runtime", "advanced", "about", "apps", "skills", "automations"].map((name) => <option key={name}>{name}</option>)}
       </select> : null}
       <button onClick={() => { document.documentElement.classList.toggle("dark", !dark); setDark(!dark); }}>{dark ? "浅色" : "深色"}</button>
       <button onClick={() => changeLanguage("zh-CN")}>中文</button><button onClick={() => changeLanguage("en")}>English</button>
@@ -147,8 +141,7 @@ function SkeletonSurface() {
             onFilterChange={noop} onAction={noop} onRequestEdit={noop} onRequestDelete={noop} />
             : surface === "skill-detail" ? <SkillsCatalogSettings skills={[skill]} />
               : surface === "session-jobs" ? <SessionInfoPopoverView jobs={empty ? [] : jobs} loading={loading} loadFailed={state === "error"} now={now}
-                onAction={async () => jobs} onEdit={async () => jobs} />
-                : surface === "linear-members" ? <LinearMemberAccessView snapshot={{ payload: empty ? null : members, loading, error: state === "error" ? "Preview read failed" : null, saves: {} }} onLoad={noop} onSetAllowed={noop} /> : null}
+                onAction={async () => jobs} onEdit={async () => jobs} /> : null}
         </main>}
     </div>;
 }

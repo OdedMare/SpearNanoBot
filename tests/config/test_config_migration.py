@@ -55,10 +55,7 @@ def test_onboard_backfill_workspace_restriction_and_env_only_runtime(tmp_path, m
         json.dumps(
             {
                 "channels": {
-                    "qq": {
-                        "enabled": False,
-                        "appId": "",
-                        "secret": "",
+                    "websocket": {
                         "allowFrom": [],
                     }
                 }
@@ -72,7 +69,7 @@ def test_onboard_backfill_workspace_restriction_and_env_only_runtime(tmp_path, m
         mp.setattr("nanobot.cli.commands.get_workspace_path", lambda _workspace=None: workspace)
         mp.setattr(
             "nanobot.channels.registry.discover_plugins",
-            lambda: {"qq": load_channel_package("qq")},
+            lambda: {"websocket": load_channel_package("websocket")},
         )
         mp.setattr(
             "nanobot.channels.registry.discover_all",
@@ -82,7 +79,7 @@ def test_onboard_backfill_workspace_restriction_and_env_only_runtime(tmp_path, m
 
     assert result.exit_code == 0
     saved = json.loads(config_path.read_text(encoding="utf-8"))
-    assert saved["channels"]["qq"]["msgFormat"] == "plain"
+    assert saved["channels"]["websocket"]["enabled"] is True
 
     cases = [
         (None, None, True),

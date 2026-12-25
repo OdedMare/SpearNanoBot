@@ -141,7 +141,6 @@ const startupSurfaces: readonly StartupSurface[] = [
   "chat",
   "settings",
   "apps",
-  "channels",
   "automations",
   "remote",
 ];

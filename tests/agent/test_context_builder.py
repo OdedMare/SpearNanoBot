@@ -556,7 +556,6 @@ def test_scheduling_channel_format_and_memory_skill_contracts(tmp_path) -> None:
 
         generic = system_for(None)
         assert system_for("feishu") == generic
-        assert system_for("sms") == system_for("whatsapp")
         assert "plain text only" in system_for("sms")
         formula = r"use LaTeX with `\(...\)` for inline math and `\[...\]` for display math"
         websocket = system_for("websocket")

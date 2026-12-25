@@ -32,11 +32,6 @@ import { standaloneExamples } from "./standalone";
 import { remoteExamples } from "./remote";
 import { contentExamples } from "./content";
 import { runtimeSettingsExamples } from "./runtime-settings";
-import { channelExamples, withChannelEntries } from "./channels";
-import { feishuWhatsAppChannelExamples } from "./channels-feishu-whatsapp";
-import { linearChannelExamples } from "./channels-linear";
-import { qqChannelExamples } from "./channels-qq";
-import { weixinChannelExamples } from "./channels-weixin";
 import { galleryInventoryUrl, type ComponentSource } from "./inventory";
 import { useGalleryTranslation } from "./i18n";
 import { GalleryTopbar, type GalleryStyle } from "./GalleryTopbar";
@@ -66,13 +61,6 @@ export const examples = [
   ...remoteExamples,
   ...contentExamples,
   ...runtimeSettingsExamples,
-  ...channelExamples,
-  ...withChannelEntries([
-    ...feishuWhatsAppChannelExamples,
-    ...linearChannelExamples,
-    ...qqChannelExamples,
-    ...weixinChannelExamples,
-  ]),
 ];
 
 const examplesByPath = new Map(

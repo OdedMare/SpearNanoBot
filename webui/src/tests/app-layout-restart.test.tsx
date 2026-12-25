@@ -11,7 +11,7 @@ describe("App layout", () => {
   it("recovers restart routes, cross-tab restart markers, and post-restart settings refresh", async () => {
     {
       localStorage.setItem("nanobot-webui.restartStartedAt", String(Date.now()));
-      localStorage.setItem("nanobot-webui.restartRoute", "#/settings?section=channels");
+      localStorage.setItem("nanobot-webui.restartRoute", "#/settings?section=skills");
       window.history.replaceState(null, "", "/#/new");
       mockFetchRoutes({
         "/api/settings": baseSettingsPayload(),
@@ -37,9 +37,9 @@ describe("App layout", () => {
       expect(
         await screen.findByRole("heading", { name: "Apps" }),
       ).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Channels" })).toHaveAttribute("aria-pressed", "true");
-      expect(within(getTopBar()).getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent("Channels");
-      expect(window.location.hash).toBe("#/settings?section=channels");
+      expect(screen.getByRole("button", { name: "Skills" })).toHaveAttribute("aria-pressed", "true");
+      expect(within(getTopBar()).getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent("Skills");
+      expect(window.location.hash).toBe("#/settings?section=skills");
     }
 
     for (const clearWhen of ["before disconnect", "after disconnect"]) {

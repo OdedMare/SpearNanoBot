@@ -5,13 +5,6 @@ import { AdvancedSettings, networkSafetyFormFromPayload } from "@/components/set
 import { ImageGenerationSettings, imageGenerationFormFromPayload } from "@/components/settings/capabilities/ImageGenerationSettings";
 import { TranscriptionSettings, transcriptionFormFromPayload } from "@/components/settings/capabilities/TranscriptionSettings";
 import { WebSettings, webSearchDraftState, webSearchFormFromPayload } from "@/components/settings/capabilities/WebSettings";
-import { ChannelCatalogRow } from "@/components/settings/channels/ChannelCatalogRow";
-import { ChannelFieldGroups, channelRequirementErrors } from "@/components/settings/channels/ChannelCredentialFields";
-import { ChannelHelpMenu } from "@/components/settings/channels/ChannelHelpMenu";
-import { ChannelLogo, ChannelRuntimeError, ChannelStatusBadge } from "@/components/settings/channels/ChannelIdentity";
-import { ChannelProviderPresets, ChannelSetupActions } from "@/components/settings/channels/ChannelSetupParts";
-import { ChannelValidationProgress } from "@/components/settings/channels/ChannelValidationProgress";
-import type { ChannelConfigField, ChannelProviderPreset } from "@/channel-plugins/catalog";
 import type { SettingsSectionKey } from "@/components/settings/contracts";
 import { ModelAPIControl } from "@/components/settings/models/ModelAPIControl";
 import { ProviderAPIControl } from "@/components/settings/models/ProviderAPIControl";
@@ -35,7 +28,7 @@ import { AutomationRunDialogView } from "@/components/settings/system/Automation
 import { AutomationRunAtPicker } from "@/components/settings/system/AutomationRunAtPicker";
 import { TokenUsageCard } from "@/components/settings/TokenUsageCard";
 import { Button } from "@/components/ui/button";
-import type { ChannelValidationPayload, ModelAPIConfig, NanobotFeatureInfo, SessionAutomationJob, SettingsPayload } from "@/lib/types";
+import type { ModelAPIConfig, SessionAutomationJob, SettingsPayload } from "@/lib/types";
 import { Sample, StatePicker, type ComponentExample } from "./example";
 import { useGalleryTranslation } from "./i18n";
 
@@ -156,8 +149,8 @@ function RemovePresetPreview() {
 
 function LoadingPreview() {
   const { t } = useGalleryTranslation();
-  const [layout, setLayout] = useState<"apps" | "channels" | "skills">("apps");
-  return <><StatePicker label={t("controls.loading.layout")} value={layout} options={["apps", "channels", "skills"]} onChange={setLayout} />
+  const [layout, setLayout] = useState<"apps" | "skills">("apps");
+  return <><StatePicker label={t("controls.loading.layout")} value={layout} options={["apps", "skills"]} onChange={setLayout} />
     <Sample label="CatalogSkeleton"><SettingsGroup><CatalogSkeleton label={t("controls.loading.catalog")} layout={layout} /></SettingsGroup></Sample>
     <div className="mt-6"><Sample label="SkeletonStatus"><SkeletonStatus label={t("settings.status.loading", { ns: "common" })} className="space-y-3">
       <div className="h-4 w-1/3 rounded bg-muted" /><div className="h-9 rounded-control bg-muted" />
@@ -353,71 +346,6 @@ function SafetyPreview() {
     isNativeHostSurface={false} onChangeForm={setForm} onSave={save} /><FormStatus dirty={dirty} /></>;
 }
 
-const channel: NanobotFeatureInfo = {
-  name: "gallery_channel", display_name: "Example channel", type: "channel", enabled: false, installed: true,
-  configured: true, ready: true, status: "not_enabled", install_supported: true, requires_restart: false, runtime_status: "stopped",
-  setup: { fields: [], official_url: "https://nanobot.wiki/docs/latest/getting-started/chat-apps" },
-};
-
-function ChannelCatalogPreview() {
-  const { t } = useGalleryTranslation();
-  const [mode, setMode] = useState<"stopped" | "running" | "starting" | "failed" | "uninstalled">("stopped");
-  const [selected, setSelected] = useState(false);
-  const feature = { ...channel, display_name: t("controls.channelCatalog.exampleChannel"), enabled: mode === "running" || mode === "starting", installed: mode !== "uninstalled",
-    runtime_status: mode === "uninstalled" ? "stopped" : mode, runtime_error: mode === "failed" ? t("controls.channelCatalog.error") : undefined };
-  return <><StatePicker label={t("controls.channelCatalog.state")} value={mode} options={["stopped", "running", "starting", "failed", "uninstalled"]} onChange={setMode} />
-    <div className="settings-grid"><SettingsGroup><ChannelCatalogRow feature={feature} showBrandLogos={false} actionKey={null}
-      onSelect={() => setSelected(true)} onAction={(action, _name, options) => setMode(options?.installOnly ? "stopped" : action === "enable" ? "running" : "stopped")} /></SettingsGroup></div>
-    <div className="mt-4 flex items-center gap-3"><ChannelLogo feature={feature} showBrandLogos={false} />
-      <ChannelStatusBadge status={feature.runtime_status}>{t(`controls.channelCatalog.${feature.runtime_status}`)}</ChannelStatusBadge>
-      <ChannelHelpMenu feature={feature} /></div>
-    <ChannelRuntimeError message={feature.runtime_error} />
-    <p role="status" className="mt-4 text-xs text-muted-foreground">{t(selected ? "controls.channelCatalog.selected" : "controls.channelCatalog.hint")}</p></>;
-}
-
-function CredentialsPreview() {
-  const { t } = useGalleryTranslation();
-  const channelFields: ChannelConfigField[] = [
-    { key: "bot_token", label: t("controls.credentials.botToken"), secret: true, section: "credentials", placeholder: t("controls.credentials.tokenPlaceholder") },
-    { key: "server_url", label: t("controls.credentials.serverURL"), inputType: "url", section: "connection", optional: true },
-    { key: "mode", label: t("controls.credentials.replyMode"), section: "behavior", options: [{ value: "mention", label: t("controls.credentials.mentions") }, { value: "all", label: t("controls.credentials.allMessages") }] },
-    { key: "allow_from", label: t("controls.credentials.allowFrom"), section: "access", kind: "json", optional: true, placeholder: '["user-id"]' },
-  ];
-  const channelPresets: ChannelProviderPreset[] = [
-    { id: "local", label: t("controls.credentials.local"), values: { server_url: "http://127.0.0.1:8080", mode: "mention" } },
-    { id: "hosted", label: t("controls.credentials.hosted"), values: { server_url: "https://example.com", mode: "all" } },
-  ];
-  const [values, setValues] = useState<Record<string, string>>({ bot_token: "", server_url: "", mode: "mention", allow_from: "[]" });
-  const [visibleSecrets, setVisibleSecrets] = useState<Record<string, boolean>>({});
-  const [errorFields, setErrorFields] = useState<string[]>([]);
-  const [notice, setNotice] = useState<{ kind: "applied"; preset: string } | { kind: "incomplete" | "saved" } | { kind: "helper"; message: string } | null>(null);
-  const errors = Object.fromEntries(errorFields.map((key) => [key, t("controls.credentials.required")]));
-  return <div className="space-y-5">
-    <ChannelProviderPresets presets={channelPresets} onApply={(preset) => { setValues((current) => ({ ...current, ...preset.values })); setNotice({ kind: "applied", preset: preset.id }); }} />
-    <ChannelFieldGroups fields={channelFields} requirements={[{ alternatives: [["bot_token"]] }]} values={values} visibleSecrets={visibleSecrets}
-      errors={errors} onChange={(key, value) => { setValues((current) => ({ ...current, [key]: value })); setErrorFields([]); }}
-      onToggleSecret={(key) => setVisibleSecrets((current) => ({ ...current, [key]: !current[key] }))} />
-    <div className="flex flex-wrap items-center gap-3"><Button variant="outline" onClick={() => {
-      const next = channelRequirementErrors(channelFields, [{ alternatives: [["bot_token"]] }], values, new Set(), new Set(), "required");
-      setErrorFields(Object.keys(next)); setNotice({ kind: Object.keys(next).length ? "incomplete" : "saved" });
-    }}>{t("controls.credentials.checkSave")}</Button><ChannelSetupActions feature={{ ...channel, display_name: t("controls.channelCatalog.exampleChannel") }} setup={{ actions: [{ id: "copy", label: t("controls.credentials.command"), copyText: "nanobot gateway" }] }} onNotice={(message) => setNotice(message ? { kind: "helper", message } : null)} /></div>
-    <p role="status" className="text-xs text-muted-foreground">{notice?.kind === "helper" ? notice.message : notice?.kind === "applied" ? t("controls.credentials.applied", { name: t(`controls.credentials.${notice.preset}`) }) : t(notice ? `controls.credentials.${notice.kind}` : "controls.credentials.hint")}</p>
-  </div>;
-}
-
-function ChannelValidationPreview() {
-  const { t } = useGalleryTranslation();
-  const [mode, setMode] = useState<"checking" | "connected" | "invalid">("connected");
-  const validation: ChannelValidationPayload | null = mode === "checking" ? null : {
-    name: channel.name, status: mode, identity: { name: "Example bot", workspace: "Gallery workspace" },
-    checks: [{ id: "credentials", label: t("settings.channels.sections.credentials", { ns: "common" }), status: "pass" },
-      { id: "connection", label: t("settings.channels.sections.connection", { ns: "common" }), status: mode === "invalid" ? "fail" : "pass", message: mode === "invalid" ? t("controls.channelValidation.expired") : undefined }],
-    missing_fields: [], can_enable: mode === "connected", requires_restart: false,
-  };
-  return <><StatePicker label={t("controls.channelValidation.result")} value={mode} options={["checking", "connected", "invalid"]} onChange={setMode} />
-    <ChannelValidationProgress validation={validation} validating={mode === "checking"} feature={{ ...channel, display_name: t("controls.channelCatalog.exampleChannel") }} /></>;
-}
-
 function RunAtPreview() {
   const [value, setValue] = useState("2026-10-15T09:30");
   return <div className="max-w-md space-y-4"><AutomationRunAtPicker value={value} onChange={setValue} />
@@ -466,7 +394,7 @@ export const settingsExamples: ComponentExample[] = [
     code: '<RemoveActionButton disabled={referenced} onClick={deletePreset}>删除</RemoveActionButton>' },
   { title: "controls.loading.title", files: ["shared/CatalogSkeleton", "shared/SkeletonStatus"], Preview: LoadingPreview,
     description: "controls.loading.description", options: "controls.loading.options",
-    code: '<CatalogSkeleton label="正在加载目录" layout="channels" />\n<SkeletonStatus label="正在加载设置" className="space-y-3">{skeletons}</SkeletonStatus>' },
+    code: '<CatalogSkeleton label="正在加载目录" layout="skills" />\n<SkeletonStatus label="正在加载设置" className="space-y-3">{skeletons}</SkeletonStatus>' },
   { title: "controls.sidebar.title", files: ["SettingsSidebar", "SettingsSidebarSearch"], Preview: SidebarPreview,
     description: "controls.sidebar.description", options: "controls.sidebar.options",
     code: '<SettingsSidebar activeSection={section} onSelectSection={setSection} searchItems={searchItems} onSelectSearchDestination={reveal} onBackToChat={back} onRestart={restart} restartPending />' },
@@ -497,15 +425,6 @@ export const settingsExamples: ComponentExample[] = [
   { title: "controls.safety.title", files: ["capabilities/SecuritySettings"], Preview: SafetyPreview,
     description: "controls.safety.description", options: "controls.safety.options",
     code: '<AdvancedSettings form={form} dirty={dirty} saving={false} requiresRestartPending={false} isNativeHostSurface={false} onChangeForm={setForm} onSave={save} />' },
-  { title: "controls.channelCatalog.title", files: ["channels/ChannelCatalogRow", "channels/ChannelIdentity", "channels/ChannelHelpMenu"], Preview: ChannelCatalogPreview,
-    description: "controls.channelCatalog.description", options: "controls.channelCatalog.options",
-    code: '<ChannelCatalogRow feature={feature} showBrandLogos={false} actionKey={null} onSelect={select} onAction={act} />' },
-  { title: "controls.credentials.title", files: ["channels/CredentialForm", "channels/ChannelCredentialFields", "channels/ChannelSetupParts"], Preview: CredentialsPreview,
-    description: "controls.credentials.description", options: "controls.credentials.options",
-    code: '<ChannelFieldGroups fields={fields} requirements={requirements} values={values} visibleSecrets={visible} onChange={change} onToggleSecret={toggle} />' },
-  { title: "controls.channelValidation.title", files: ["channels/ChannelValidationProgress"], Preview: ChannelValidationPreview,
-    description: "controls.channelValidation.description", options: "controls.channelValidation.options",
-    code: '<ChannelValidationProgress feature={feature} validation={validation} validating={checking} />' },
   { title: "controls.runAt.title", files: ["system/AutomationRunAtPicker"], Preview: RunAtPreview,
     description: "controls.runAt.description", options: "controls.runAt.options",
     code: '<AutomationRunAtPicker value={runAt} onChange={setRunAt} />' },

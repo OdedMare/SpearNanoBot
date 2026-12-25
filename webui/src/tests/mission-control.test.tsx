@@ -711,7 +711,6 @@ describe("MissionControlView & WorkspaceTopBar", () => {
       ["settings", undefined],
       ["apps", undefined],
       ["apps", "skills"],
-      ["apps", "channels"],
       ["automations", undefined],
     ] as const) {
       render(topBar({ view, activeSettingsSection }));

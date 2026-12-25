@@ -236,7 +236,6 @@ describe("temporary chat navigation", { timeout: 15_000 }, () => {
       ["apps", "#/apps"],
       ["automations", "#/automations"],
       ["skills", "#/apps?section=skills"],
-      ["channels", "#/apps?section=channels"],
     ] as const) {
       window.history.replaceState(null, "", `/#/${view}?chat=websocket%3Aregular`);
       render(<App />);

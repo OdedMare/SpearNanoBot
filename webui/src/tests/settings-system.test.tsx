@@ -164,59 +164,6 @@ describe("Settings system domains", () => {
     }
   });
 
-  it("reports unavailable host actions via Toast and isolates Langfuse errors from channel capability errors", async () => {
-    vi.stubGlobal("nanobotHost", undefined);
-    renderSettingsView({
-      initialSection: "runtime",
-      initialSettings: {
-        ...settingsPayload(), surface: "native",
-        runtime_capabilities: { can_restart_engine: false, can_open_logs: true, can_export_diagnostics: true },
-      },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Open" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("These actions are only available in the desktop app.");
-    resetScenario();
-
-    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url === "/api/settings") return jsonResponse(settingsPayload());
-      if (url === "/api/settings/cli-apps") return jsonResponse({ apps: [], installed_count: 0 });
-      if (url === "/api/settings/mcp-presets") return jsonResponse({ presets: [], installed_count: 0 });
-      if (url === "/api/settings/nanobot-features") {
-        return jsonResponse({
-          features: [
-            {
-              name: "telegram", display_name: "Telegram", type: "channel",
-              enabled: false, configured: true, installed: true, ready: true, status: "not_enabled",
-              install_supported: true, requires_restart: false,
-            },
-            {
-              name: "langfuse", display_name: "Langfuse", type: "observability",
-              enabled: false, configured: false, installed: false, ready: false, status: "missing_dependency",
-              install_supported: true, requires_restart: true,
-            },
-          ],
-          enabled_count: 0,
-        });
-      }
-      return jsonResponse({});
-    }));
-    requestMutationMock
-      .mockRejectedValueOnce(new Error("Telegram channel failed"))
-      .mockRejectedValueOnce(new Error("Langfuse install failed"));
-    renderSettingsView({ initialSection: "channels" });
-    const telegramSwitch = await screen.findByRole("switch", { name: "Telegram channel" });
-    fireEvent.click(telegramSwitch);
-    await waitFor(() => expect(requestMutationMock).toHaveBeenCalledTimes(1));
-
-    fireEvent.click(screen.getByRole("button", { name: "System" }));
-    expect(await screen.findByRole("button", { name: "Install tracing support" })).toBeVisible();
-    expect(screen.queryByText("Telegram channel failed")).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Install tracing support" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Langfuse install failed");
-  });
-
   it("keeps enabled Agent Plugins out of MCP attachments and supports explicit enable and disable", async () => {
     const enabled = { ...agentPlugin, enabled: true, available: true, status: "enabled" };
     expect(installedMcpPresetsFromPayload({ presets: [enabled], installed_count: 1 })).toEqual([]);
@@ -313,7 +260,7 @@ describe("Settings system domains", () => {
   });
 
   it("applies standalone feature page framing, accessible headings, selected categories, and regular page width", () => {
-    for (const initialSection of ["apps", "skills", "automations", "channels"] as const) {
+    for (const initialSection of ["apps", "skills", "automations"] as const) {
       renderSettingsView({ initialSection, initialSettings: settingsPayload(), showSidebar: false });
       const page = screen.getByTestId("settings-section-transition");
       expect(page, initialSection).toHaveClass("settings-feature-page");
@@ -338,7 +285,6 @@ describe("Settings system domains", () => {
     for (const [initialSection, label] of [
       ["skills", "Loading skills"],
       ["apps", "Loading apps"],
-      ["channels", "Loading channels"],
       ["automations", "Loading automations"],
     ] as const) {
       let resolveSettings!: (value: Response) => void;
@@ -776,103 +722,4 @@ describe("Settings system domains", () => {
     expect(await screen.findByRole("heading", { name: "AnyGen" })).toBeVisible();
   });
 
-  it("installs optional channel support before enabling, configuring, and disabling it", async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url === "/api/settings") return jsonResponse(settingsPayload());
-      if (url === "/api/settings/cli-apps") return jsonResponse({ apps: [], installed_count: 0 });
-      if (url === "/api/settings/mcp-presets") return jsonResponse({ presets: [], installed_count: 0 });
-      if (url === "/api/settings/nanobot-features") {
-        return jsonResponse({
-          features: [{
-            name: "matrix", display_name: "Matrix", webui: "webui/index.ts", type: "channel",
-            enabled: false, configured: true, installed: false, ready: false,
-            status: "missing_dependency", install_supported: true, requires_restart: true,
-          }],
-          enabled_count: 0,
-        });
-      }
-      return { ok: false, status: 404, json: async () => ({}) } as Response;
-    });
-    vi.stubGlobal("fetch", fetchMock);
-    requestMutationMock.mockImplementation(async (action: string, values: Record<string, unknown>) => {
-      if (action === "settings.feature.enable") {
-        const enabled = values.install_only !== true;
-        return {
-          features: [{
-            name: "matrix", display_name: "Matrix", webui: "webui/index.ts", type: "channel",
-            enabled, running: enabled, runtime_status: enabled ? "running" : "stopped",
-            configured: true, installed: true, ready: true,
-            status: enabled ? "enabled" : "not_enabled", install_supported: true, requires_restart: true,
-          }],
-          enabled_count: enabled ? 1 : 0,
-          last_action: {
-            ok: true,
-            message: enabled ? "Enabled channel 'matrix'" : "Installed support for channel 'matrix'",
-            enabled,
-          },
-        };
-      }
-      if (action === "settings.feature.disable") {
-        return {
-          features: [{
-            name: "matrix", display_name: "Matrix", webui: "webui/index.ts", type: "channel",
-            enabled: false, installed: true, ready: false, status: "not_enabled",
-            install_supported: true, requires_restart: true,
-          }],
-          enabled_count: 0,
-          requires_restart: true,
-          last_action: { ok: true, message: "Disabled channel 'matrix'", enabled: false },
-        };
-      }
-      return settingsPayload();
-    });
-
-    renderSettingsView({ initialSection: "channels" });
-    const matrixRow = await screen.findByRole("button", { name: "View Matrix settings" });
-    expect(screen.queryByRole("switch", { name: "Matrix channel" })).not.toBeInTheDocument();
-    fireEvent.click(matrixRow);
-    const previewDialog = await screen.findByRole("dialog");
-    expect(within(previewDialog).getByRole("button", { name: "Install dependencies" })).toBeEnabled();
-    expect(requestMutationMock).not.toHaveBeenCalled();
-    fireEvent.click(within(previewDialog).getByRole("button", { name: "Close" }));
-    fireEvent.click(screen.getByRole("button", { name: "Install Matrix" }));
-    const confirmDialog = await screen.findByRole("dialog", { name: "Install support for Matrix?" });
-    expect(requestMutationMock).not.toHaveBeenCalled();
-    fireEvent.click(within(confirmDialog).getByRole("button", { name: "Install support" }));
-
-    await waitFor(() =>
-      expect(requestMutationMock).toHaveBeenCalledWith(
-        "settings.feature.enable", { name: "matrix", install_only: true }, 150_000,
-      ),
-    );
-    const matrixToggle = await screen.findByRole("switch", { name: "Matrix channel" });
-    expect(matrixToggle).toHaveAttribute("aria-checked", "false");
-    expect(requestMutationMock).toHaveBeenCalledTimes(1);
-    fireEvent.click(matrixToggle);
-
-    await waitFor(() =>
-      expect(requestMutationMock).toHaveBeenCalledWith("settings.feature.enable", { name: "matrix" }, 150_000),
-    );
-    await waitFor(() =>
-      expect(screen.getByRole("switch", { name: "Matrix channel" })).toHaveAttribute("aria-checked", "true"),
-    );
-    expect(screen.getAllByText("On").length).toBeGreaterThan(0);
-
-    const installedRow = screen.getByRole("button", { name: "View Matrix settings" });
-    expect(installedRow).toHaveAttribute("aria-haspopup", "dialog");
-    fireEvent.click(installedRow);
-    expect(screen.getByLabelText("Homeserver")).toBeInTheDocument();
-    expect(screen.getByLabelText("User ID")).toBeInTheDocument();
-    expect(screen.getByLabelText("Device ID")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    fireEvent.click(screen.getByRole("switch", { name: "Matrix channel" }));
-    await waitFor(() =>
-      expect(requestMutationMock).toHaveBeenCalledWith("settings.feature.disable", { name: "matrix" }, 20_000),
-    );
-    await waitFor(() =>
-      expect(screen.getByRole("switch", { name: "Matrix channel" })).toHaveAttribute("aria-checked", "false"),
-    );
-  });
 });

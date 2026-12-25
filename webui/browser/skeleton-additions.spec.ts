@@ -63,7 +63,7 @@ for (const width of [390, 1440]) {
       await page.clock.setFixedTime(new Date("2026-10-19T12:00:00Z"));
     });
 
-    test("settings sections, appearance route boundary, remote directory, automations, skills, session jobs, and linear members preserve loaded layouts across locales", async ({ page }, testInfo) => {
+    test("settings sections, appearance route boundary, remote directory, automations, skills, and session jobs preserve loaded layouts across locales", async ({ page }, testInfo) => {
       test.setTimeout(120_000);
 
       await page.goto(fixture("settings", "loaded", "&section=appearance"));
@@ -264,31 +264,29 @@ for (const width of [390, 1440]) {
         await accessibleSkeleton(page);
       });
 
-      for (const surface of ["session-jobs", "linear-members"]) {
+      for (const surface of ["session-jobs"]) {
         const open = async (state: string) => {
           await page.goto(fixture(surface, state));
-          if (surface === "session-jobs") await page.getByRole("button", { name: "Automations for this chat" }).click();
-          else await page.locator("button[aria-expanded]").first().click();
+          await page.getByRole("button", { name: "Automations for this chat" }).click();
           await settle(page);
         };
         await open("loaded");
         const rowsByLocale = await measureByLocale(page, () => boxes(
-          surface === "session-jobs" ? page.getByRole("dialog").locator('button[aria-haspopup="dialog"]') : page.locator(".settings-row"),
+          page.getByRole("dialog").locator('button[aria-haspopup="dialog"]'),
         ));
         await open("loading");
         await measureByLocale(page, async (locale) => {
-          sameBoxes(await boxes(page.locator(surface === "session-jobs" ? "[data-session-job-skeleton]" : "[data-member-skeleton-row]")), rowsByLocale[locale], `${surface} ${locale}`);
+          sameBoxes(await boxes(page.locator("[data-session-job-skeleton]")), rowsByLocale[locale], `${surface} ${locale}`);
           await accessibleSkeleton(page);
         });
       }
 
-      for (const surface of ["settings", "automations", "session-jobs", "linear-members"]) {
+      for (const surface of ["settings", "automations", "session-jobs"]) {
         await page.goto(fixture(surface, "refresh"));
         if (surface === "session-jobs") await page.getByRole("button", { name: "Automations for this chat" }).click();
-        if (surface === "linear-members") await page.locator("button[aria-expanded]").first().click();
         await measureByLocale(page, async () => {
           await expect(status(page)).toHaveCount(0);
-          await expect(surface === "settings" || surface === "linear-members" ? page.getByRole("switch").first() : page.getByText("Project summary", { exact: true }).first()).toBeVisible();
+          await expect(surface === "settings" ? page.getByRole("switch").first() : page.getByText("Project summary", { exact: true }).first()).toBeVisible();
         });
       }
 

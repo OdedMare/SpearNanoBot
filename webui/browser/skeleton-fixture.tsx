@@ -4,16 +4,15 @@ import { useTranslation } from "react-i18next";
 import { FilePreviewPanelView } from "@/components/FilePreviewPanelView";
 import { SkillsCatalogSettings } from "@/components/settings/SkillsCatalogSettings";
 import { MarketplaceProviderFilter, SkillsMarketplace } from "@/components/settings/SkillsMarketplace";
-import { CatalogControls, CatalogSearch, CatalogToolbar } from "@/components/settings/shared/CatalogToolbar";
+import { CatalogControls, CatalogToolbar } from "@/components/settings/shared/CatalogToolbar";
 import { ModelIdPicker } from "@/components/settings/shared/ModelControls";
 import { AppsCatalogSettings, DEFAULT_CUSTOM_MCP_FORM } from "@/components/settings/system/AppsSettings";
-import { ChannelsSettings } from "@/components/settings/system/ChannelsSettings";
 import { McpManagementDialog } from "@/components/settings/system/McpManagementDialog";
 import { WorkspaceProjectPicker } from "@/components/thread/WorkspaceControls";
 import { settings } from "@/dev/gallery/settings";
 import { useReadingTypography } from "@/hooks/useReadingTypography";
 import { fetchWorkspaceDirectories } from "@/lib/api";
-import type { MarketplaceProvider, McpPresetInfo, NanobotFeatureInfo } from "@/lib/types";
+import type { MarketplaceProvider, McpPresetInfo } from "@/lib/types";
 
 const noop = () => {};
 const names = ["Search documentation", "Read repository", "List projects", "Inspect changes", "Review results", "Write notes"];
@@ -31,10 +30,6 @@ export function SkeletonFixture({ surface, loading }: { surface: string; loading
   const [provider, setProvider] = useState<MarketplaceProvider>("all");
   const [model, setModel] = useState("");
   const [previewLoading, setPreviewLoading] = useState(loading);
-  const feature: NanobotFeatureInfo = {
-    name: "telegram", display_name: "Telegram", type: "channel", enabled: true, installed: true,
-    configured: true, ready: true, install_supported: true, status: "enabled", requires_restart: false,
-  };
   return <main className="settings-grid mx-auto w-full max-w-4xl p-4" data-testid="skeleton-fixture">
     {surface === "workspace" ? <WorkspaceProjectPicker scope={{ project_path: "/srv/workspace", access_mode: "restricted" }}
       defaultScope={{ project_path: "/srv/workspace", access_mode: "restricted" }}
@@ -58,14 +53,7 @@ export function SkeletonFixture({ surface, loading }: { surface: string; loading
       onMcpOAuthCallbackUrlChange={noop} onMcpOAuthComplete={noop} onDismissStatus={noop}
       onBackToChat={noop} onMcpFieldChange={noop} onCustomMcpFormChange={noop}
       onMcpConfigImportChange={noop} onSaveCustomMcp={noop} onImportMcpConfig={noop} onMcpToolsChange={noop}
-    /> : surface === "channels" ? <div className="apps-catalog-layout">
-      <CatalogSearch type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("settings.channels.search")} />
-      <ChannelsSettings query={query}
-        token="fixture" nanobotFeatures={loading ? null : { features: names.map((name, index) => ({ ...feature, name: `channel-${index}`, display_name: name })), enabled_count: 6, requires_restart: false }}
-        loading={loading} actionKey={null} showBrandLogos={false} error={null} restartReasons={[]}
-        onAction={noop} onFeaturesUpdate={noop} onDismissStatus={noop}
-      />
-    </div> : surface === "skills" ? <SkillsCatalogSettings loading={loading} skills={loading ? [] : names.map((name) => ({
+    /> : surface === "skills" ? <SkillsCatalogSettings loading={loading} skills={loading ? [] : names.map((name) => ({
       name, description: "Search, inspect and maintain the project.", source: "builtin", available: true, enabled: true,
     }))} /> : surface === "marketplace" ? <div className="catalog-section">
       <CatalogToolbar search={{ value: query, onChange: (event) => setQuery(event.target.value), placeholder: t("settings.skills.marketplaceSearchPlaceholder") }}>

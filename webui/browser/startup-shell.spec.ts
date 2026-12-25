@@ -4,7 +4,7 @@ import { installArchiveCatalog } from "./archive-rows-fixture";
 const routes = [
   ["", "landing"], ["overview", "overview"], ["new", "chat"], ["chat/websocket%3Aexample", "chat"],
   ["temporary/example", "chat"], ["settings", "settings"], ["settings?section=models", "settings"],
-  ["apps", "apps"], ["apps?section=skills", "skills"], ["channels", "channels"],
+  ["apps", "apps"], ["apps?section=skills", "skills"],
   ["automations", "automations"], ["remote", "remote"],
 ] as const;
 

@@ -119,9 +119,6 @@ export function readShellRoute(): ShellRoute {
   if (path === "/automations") {
     return { view: "automations", activeKey, temporary, settingsSection: "automations" };
   }
-  if (path === "/channels") {
-    return { view: "apps", activeKey, temporary, settingsSection: "channels" };
-  }
   if (path === "/remote") {
     return { view: "remote", activeKey, temporary, settingsSection: "overview" };
   }

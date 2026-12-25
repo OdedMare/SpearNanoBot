@@ -131,10 +131,7 @@ def test_installed_entry_dispatch_and_retired_serve(tmp_path, monkeypatch, capsy
         assert not instance.exists(), f"legacy_args={legacy_args!r}"
 
 
-def test_home_paths_data_root_and_channel_state_probes(tmp_path):
-    from nanobot.channels.linear import state as linear
-    from nanobot.channels.weixin import state as weixin
-    from nanobot.channels.whatsapp import state as whatsapp
+def test_home_paths_and_data_root(tmp_path):
     from nanobot.config.paths import get_data_dir
 
     paths_dir = tmp_path / "paths"
@@ -164,33 +161,6 @@ def test_home_paths_data_root_and_channel_state_probes(tmp_path):
     assert config.runtime_data_dir == home
     assert loader.load_config().runtime_data_dir == external.parent
     assert get_data_dir() == external.parent
-
-    _reset_home_state()
-    probes_dir = tmp_path / "probes"
-    probes_dir.mkdir()
-    shared, probe_home = probes_dir / "shared", probes_dir / "home"
-    loader.set_config_path(shared / "config.json")
-    for root in (shared, probe_home):
-        instance_home.set_home_path(None if root == shared else probe_home)
-        assert not any(probe.local_state_present({}) for probe in (linear, weixin, whatsapp))
-        assert not root.exists()
-        db = root / "whatsapp-auth" / "neonize.db"
-        db.parent.mkdir(parents=True)
-        db.write_bytes(b"saved")
-        account = root / "weixin" / "account.json"
-        account.parent.mkdir()
-        account.write_text('{"token":"example"}')
-        store = linear.LinearStateStore()
-        assert store.path == root / "linear" / "state.sqlite3"
-        store.save_installation(linear.LinearInstallation("org", "client", "app", "a", "r", 1, ()))
-        assert all(probe.local_state_present({}) for probe in (linear, weixin, whatsapp))
-
-    other = probes_dir / "other"
-    instance_home.set_home_path(other)
-    assert not any(probe.local_state_present({}) for probe in (linear, weixin, whatsapp))
-    assert not other.exists()
-    assert whatsapp.local_state_present({"databasePath": str(db)})
-    assert weixin.local_state_present({"stateDir": str(account.parent)})
 
 
 def test_gateway_instance_home_and_selector_propagation(tmp_path, monkeypatch):
