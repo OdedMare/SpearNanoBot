@@ -1,9 +1,6 @@
 name: Deploy Component Gallery
 
 on:
-  schedule:
-    # 19:23 UTC = 03:23 UTC+8 (off-hour minute avoids GitHub Actions top-of-hour queue spikes).
-    - cron: "23 19 * * *"
   workflow_dispatch:
 
 concurrency:

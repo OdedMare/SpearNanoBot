@@ -765,6 +765,7 @@ jobs:
       - name: Check out the real previous release for retained-volume acceptance
         uses: actions/checkout@v4
         with:
+          repository: HKUDS/nanobot
           ref: 2e1abce9f61f8e930da7510b3256920eac80637d # v0.5.1
           path: .docker-baseline
           persist-credentials: false

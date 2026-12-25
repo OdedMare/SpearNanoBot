@@ -143,8 +143,6 @@
 .startup-about-brand { display: grid; justify-items: center; gap: 10px; padding-block: 8px; }
 .startup-about-brand > :first-child { width: 48px; height: 48px; border-radius: 12px; }
 .startup-about-brand > :last-child { width: 128px; height: 26.24px; }
-.startup-setting[data-control="link"] .startup-setting-icon { display: block; width: 16px; height: 16px; }
-.startup-setting[data-control="link"] .startup-setting-control { display: none; }
 .startup-setting[data-control="status"] .startup-setting-control { width: 120px; height: 32px; }
 .startup-themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .startup-themes .startup-card { padding: 9px; }

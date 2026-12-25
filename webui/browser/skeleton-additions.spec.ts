@@ -98,8 +98,8 @@ for (const width of [390, 1440]) {
         const extra = `&section=${section}${surface === "sandbox" ? "&sandboxSettings" : ""}`;
         await page.goto(fixture("settings", "loaded", extra));
         const target = page.locator("[data-settings-section]");
-        if (section === "runtime") await expect(target.getByText("Langfuse", { exact: true })).toBeVisible();
-        const selector = section === "overview" ? "section button.group" : section === "models" ? '[data-testid^="model-call-order-row"], .settings-footer' : section === "about" ? ".settings-list-row" : ".settings-row:not([inert] *)";
+        if (section === "runtime") await expect(target.getByText("File tools", { exact: true }).first()).toBeVisible();
+        const selector = section === "overview" ? "section button.group" : section === "models" ? '[data-testid^="model-call-order-row"], .settings-footer' : ".settings-row:not([inert] *)";
         const proxyForm = section === "advanced" ? ", [data-shared-proxy-editor]" : "";
         const loadedByLocale = await measureByLocale(page, async () => ({
           firstBounds: firstCard ? await boxes(target.locator(firstCard).first()) : null,
@@ -108,7 +108,7 @@ for (const width of [390, 1440]) {
         }));
 
         await page.goto(fixture("settings", "loading", extra));
-        const skeletonSelector = section === "overview" ? "[data-overview-skeleton-row]" : section === "models" ? "[data-model-preset-skeleton], .settings-footer" : section === "about" ? ".settings-list-row" : "[data-settings-skeleton-row]";
+        const skeletonSelector = section === "overview" ? "[data-overview-skeleton-row]" : section === "models" ? "[data-model-preset-skeleton], .settings-footer" : section === "about" ? ".settings-row" : "[data-settings-skeleton-row]";
         const proxySkeleton = section === "advanced" ? ", [data-shared-proxy-skeleton]" : "";
         await measureByLocale(page, async (locale) => {
           const skeleton = await boxes(target.locator(skeletonSelector + proxySkeleton));

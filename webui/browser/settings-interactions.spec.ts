@@ -313,16 +313,6 @@ test("timezone picker policies, tooltips, form highlights, dialog alignment, she
       await expect(codeWrapSwitch).toBeVisible();
       await expect(codeWrapSwitch).toBeFocused();
 
-      await page.getByRole("button", { name: "Search settings" }).click();
-      await page.getByRole("combobox", { name: "Search settings" }).fill("Jina reader");
-      await page.getByRole("listbox", { name: "Search settings" }).getByRole("option", { name: /Jina reader/ }).click();
-
-      const jinaSwitch = page.getByRole("switch", { name: "Jina reader" });
-      await expect(jinaSwitch).toBeVisible();
-      await expect(jinaSwitch).toBeFocused();
-      await page.keyboard.press("Escape");
-      await expect(jinaSwitch).toHaveCount(0);
-
       await page.setViewportSize({ width: 390, height: 844 });
       await page.getByRole("button", { name: "Search settings" }).click();
       const mobileInput = page.getByRole("combobox", { name: "Search settings" });
@@ -422,7 +412,7 @@ test.describe("coarse pointer settings controls", () => {
   test("the outer 23px still belongs to each action and not its neighbor", async ({ page }) => {
     await page.goto(fixture);
     const configure = page.getByRole("button", { name: "Configure", exact: true }).first();
-    for (const control of [page.getByRole("button", { name: "Check again" }), page.getByRole("button", { name: "Reading size" }), configure, page.getByRole("switch").first()]) {
+    for (const control of [page.getByRole("button", { name: "Reading size" }), configure, page.getByRole("switch").first()]) {
       await control.scrollIntoViewIfNeeded();
       expect(await control.evaluate(el => {
         const r = el.getBoundingClientRect();

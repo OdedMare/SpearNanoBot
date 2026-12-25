@@ -68,11 +68,12 @@ export function SkillsCatalogSettings(props: SkillsCatalogProps) {
     }} />;
 }
 
-export function SkillsCatalogPage({ skills: confirmedSkills, loading = false, error = false, searchState, searchPending = false, toolbarSearch, showSearch }: SkillsCatalogProps & {
+export function SkillsCatalogPage({ skills: confirmedSkills, loading = false, error = false, searchState, searchPending = false, toolbarSearch, showSearch, children }: SkillsCatalogProps & {
   searchState: ReturnType<typeof useSkillsCatalogSearch>;
   searchPending?: boolean;
   toolbarSearch?: ComponentProps<typeof CatalogToolbar>["search"];
   showSearch?: boolean;
+  children?: ReactNode;
 }) {
   const { t } = useTranslation();
   const showToast = useToast();
@@ -145,6 +146,7 @@ export function SkillsCatalogPage({ skills: confirmedSkills, loading = false, er
         </CatalogControls>
       </CatalogToolbar>
       <CatalogAnimatedBody>
+            {children}
             <section className="overflow-hidden rounded-panel bg-settings-surface pt-3">
               <SearchSummary query={normalizedQuery} count={filteredSkills.length} pending={loading || error || searchPending} />
               {loading ? (

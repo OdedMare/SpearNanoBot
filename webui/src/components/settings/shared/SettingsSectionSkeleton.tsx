@@ -87,7 +87,7 @@ export function SettingsSectionSkeleton({ section, showRestart = false, sandboxS
   let content: ReactNode = null;
   if (isCapabilitySection(section)) content = <>
     <div className="settings-section-heading"><Title heading /></div>
-    {[0, 1, 2, 3].map((index) => <SettingsGroup key={index}><Row control={index === 3 ? "switch" : "feature"} /></SettingsGroup>)}
+    <SettingsGroup><Row control="switch" /></SettingsGroup>
   </>;
   else switch (section) {
     case "notifications":
@@ -107,12 +107,12 @@ export function SettingsSectionSkeleton({ section, showRestart = false, sandboxS
           <div className="mt-2 flex h-9 items-center"><div className={cn(block, "h-7 w-20")} /></div>
           <div className="mt-5 flex h-7 items-center"><div className={cn(block, "h-3.5 w-3/5")} /></div>
         </section>
-        {[1, 3].map((count) => <section key={count}><Title /><SettingsGroup>{Array.from({ length: count }, (_, index) =>
-          <div key={index} data-overview-skeleton-row className="flex min-h-[68px] items-center gap-3 px-4 py-3.5 sm:px-5">
+        <section><Title /><SettingsGroup>
+          <div data-overview-skeleton-row className="flex min-h-[68px] items-center gap-3 px-4 py-3.5 sm:px-5">
             <div className={cn(block, "h-9 w-9 shrink-0 rounded-control")} /><div className={cn(block, "h-3.5 w-28")} />
             <div className={cn(block, "ml-auto h-3 w-20")} /><div className="h-4 w-4" />
-          </div>,
-        )}</SettingsGroup></section>)}
+          </div>
+        </SettingsGroup></section>
       </>;
       break;
     case "models":

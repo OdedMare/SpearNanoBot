@@ -634,12 +634,13 @@ export function SettingsPage({
           </div>
         );
       case "skills":
-        return <>
-          <SkillHubPanel />
+        return (
           <SkillsCatalogPage skills={skills} loading={skillsLoading} error={skillsError}
             searchPending={installedSearch.pending}
-            searchState={{ ...skillsSearch, search: { ...skillsSearch.search, value: installedSearch.query } }} />
-        </>;
+            searchState={{ ...skillsSearch, search: { ...skillsSearch.search, value: installedSearch.query } }}>
+            <SkillHubPanel />
+          </SkillsCatalogPage>
+        );
       default:
         return renderSettingsSection(section);
     }

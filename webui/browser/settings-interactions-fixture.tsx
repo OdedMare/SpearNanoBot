@@ -2,6 +2,7 @@ import { useState } from "react";
 import { SettingsView } from "@/components/settings/SettingsView";
 import { SettingsHint } from "@/components/settings/shared/SettingsHint";
 import { Button } from "@/components/ui/button";
+import { HoverHint } from "@/components/ui/tooltip";
 import { settings } from "@/dev/gallery/settings";
 
 const baseSnapshot = {
@@ -58,6 +59,7 @@ export function SettingsInteractionsFixture({ parameters }: { parameters?: URLSe
     );
   }
   return <main className="p-4">
+    <HoverHint content="Check again"><Button aria-label="Check again">+</Button></HoverHint>
     <SettingsHint description="Reading help">Reading size</SettingsHint>
     <Button disabled>Busy</Button>
     <SettingsView initialSection="models" initialSettings={snapshot} showSidebar={false} themePreference="light"

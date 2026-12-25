@@ -77,7 +77,7 @@ test("preset summary keeps settings visible across widths and About layout reser
       for (const state of ["loaded", "loading"]) {
         await page.goto(`/browser/fixture.html?case=skeleton-additions&surface=settings&state=${state}&section=about`);
         await page.addStyleTag({ content: "body { font-family: monospace; }" });
-        const row = page.locator("[data-settings-section] .settings-list-row").first();
+        const row = page.locator("[data-settings-section] .settings-row").first();
         await row.waitFor();
         positions.push((await row.boundingBox())!.y);
         expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
@@ -100,7 +100,7 @@ test("preset summary keeps settings visible across widths and About layout reser
         await route.continue();
       });
       await page.goto(`/browser/fixture.html?case=skeleton-additions&surface=settings&state=${state}&section=about`, { waitUntil: "domcontentloaded" });
-      const row = page.locator("[data-settings-section] .settings-list-row").first();
+      const row = page.locator("[data-settings-section] .settings-row").first();
       await row.waitFor();
       const before = await row.boundingBox();
       release();

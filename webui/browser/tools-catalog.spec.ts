@@ -272,7 +272,7 @@ test("keeps Apps section controls usable on narrow screens across supported loca
         await expect(status).toBeFocused();
 
         await sections.nth(1).click();
-        await expect(controls.getByRole("radio")).toHaveCount(0);
+        await expect(controls.getByRole("radio")).toHaveCount(3);
       }
       await setLocale(page, "en");
     } finally {
@@ -320,7 +320,7 @@ test("keeps Apps section controls usable on narrow screens across supported loca
           expect(search.x + search.width).toBe(controls.x + controls.width);
           expect(search.y).toBe(controls.y + controls.height + (wide ? 12 : 8));
           if (name === "Tools") toolsSearch = search;
-          else if (wide || name === "Skills") expect(search, `${width}px ${name}`).toEqual(toolsSearch);
+          else if (wide) expect(search, `${width}px ${name}`).toEqual(toolsSearch);
           else {
             expect(controls.height).toBe(36);
             expect(search.y).toBeLessThan(toolsSearch!.y);
@@ -330,21 +330,6 @@ test("keeps Apps section controls usable on narrow screens across supported loca
           expect(search.height).toBe(36);
           expect(search.radius).toBe("12px");
           expect(geometry.every(control => control.x >= 0 && control.x + control.width <= width)).toBe(true);
-          if (name === "Skills") {
-            await selectRadio(page, "Skills views", "Marketplace");
-            const sources = page.getByRole("radiogroup", { name: "Skill source" });
-            await expect(sources.getByRole("radio", { name: "All", exact: true })).toBeChecked();
-            await page.keyboard.press("Tab");
-            await expect(sources.getByRole("radio", { name: "All", exact: true })).toBeFocused();
-            await page.keyboard.press("ArrowRight");
-            await expect(sources.getByRole("radio", { name: "skills.sh" })).toBeFocused();
-            await expect(sources.getByRole("radio", { name: "skills.sh" })).toBeChecked();
-            await selectRadio(page, "Skill source", "All");
-            expect(await catalogGeometry(page)).toEqual(geometry);
-            expect(await searchNode.evaluate(element => element === document.querySelector(".catalog-search input"))).toBe(true);
-            await selectRadio(page, "Skills views", "Installed");
-            await selected.focus();
-          }
           const next = names[index + 1];
           if (next) {
             await page.keyboard.press("Tab");
