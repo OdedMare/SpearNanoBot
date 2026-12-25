@@ -1,0 +1,87 @@
+name: Build Windows installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Also publish the installer on the Releases page
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: desktop
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.13"
+      - name: Prepare the gateway and web interface
+        run: python scripts/prepare_core.py --local
+      - name: Check build inputs
+        run: .\scripts\validate-release.ps1
+      - name: Fetch NSIS
+        run: .\scripts\fetch-nsis.ps1
+      - name: Build
+        id: build
+        run: |
+          .\scripts\build.ps1
+          "version=$((Get-Content release.json -Raw | ConvertFrom-Json).desktopVersion)" >> $env:GITHUB_OUTPUT
+      - name: Scan the finished files
+        run: .\scripts\verify-artifacts.ps1
+      - name: Install, start, repair and uninstall
+        run: .\scripts\smoke-installer.ps1
+      - name: Install with the addresses of a closed network
+        run: .\scripts\smoke-site-defaults.ps1 -Screenshot "$env:RUNNER_TEMP\first-launch.png"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: first-launch-screenshot
+          path: ${{ runner.temp }}/first-launch.png
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-installer
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/*.sha256
+          if-no-files-found: warn
+
+  publish:
+    if: inputs.publish
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: desktop-v${{ needs.build.outputs.version }}-${{ github.run_number }}
+        run: >-
+          gh release create "$TAG" *.exe *.sha256 --target "$GITHUB_SHA"
+          --title "nanobot for closed networks ${{ needs.build.outputs.version }} (build ${{ github.run_number }})"
+          --notes "Windows 10/11 x64. See docs/closed-network-install.md for the installation guide."

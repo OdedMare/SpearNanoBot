@@ -35,6 +35,9 @@ internal sealed class ProcessRunner
         RuntimeEnvironment.ApplyTo(startInfo.Environment, runtimeLayout);
         if (args.Contains("gateway") && args.Contains("--background"))
             startInfo.Environment["NANOBOT_DESKTOP_DOCUMENTS"] = "1";
+        var siteDefaults = Path.Combine(AppPaths.ResourcesDir, "site_defaults.json");
+        if (args.Contains("onboard") && File.Exists(siteDefaults))
+            startInfo.Environment["NANOBOT_SITE_DEFAULTS"] = siteDefaults;
 
         AppLog.Info($"{logLabel}: starting");
         using var process = new Process { StartInfo = startInfo };

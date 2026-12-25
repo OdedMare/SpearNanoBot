@@ -246,6 +246,10 @@ Section "${TITLE}"
   SetOutPath "$INSTDIR\resources"
   File "${BUILD_ROOT}\offline.zip"
   File "${BUILD_ROOT}\release-manifest.json"
+  ; Internal addresses stay out of the build: ship them in a file beside the installer.
+  ${If} ${FileExists} "$EXEDIR\site_defaults.json"
+    CopyFiles /SILENT "$EXEDIR\site_defaults.json" "$INSTDIR\resources\site_defaults.json"
+  ${EndIf}
 
   CreateDirectory "$INSTDIR\runtime"
 

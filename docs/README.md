@@ -1,9 +1,10 @@
 # nanobot Documentation
 
+> [!IMPORTANT]
+> This edition is for closed networks. Start with the [installation guide (Hebrew)](./closed-network-install.md). The other pages describe the original nanobot: chat apps, cloud models, web search, image generation, voice, the public skill marketplace and online updates are **not included here**.
+
 Get nanobot running and answering your first message first. Once that works, you can ask nanobot to help you set up the next feature or follow a guide below.
 
-> [!NOTE]
-> These docs follow the latest development version. For the latest published release, visit [nanobot.wiki](https://nanobot.wiki/docs/latest/getting-started/nanobot-overview).
 
 When a setting is available in the WebUI, follow the graphical steps first. Expand **Manual configuration** when you manage `config.json` directly or run nanobot on a headless server.
 
