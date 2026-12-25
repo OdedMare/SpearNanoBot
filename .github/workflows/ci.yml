@@ -796,7 +796,7 @@ jobs:
 
       - name: Verify first-boot gateway and WebUI
         run: |
-          docker tag nanobot:test "$(basename "$PWD")-nanobot-cli"
+          docker tag nanobot:test "$(basename "$PWD" | tr '[:upper:]' '[:lower:]')-nanobot-cli"
           python scripts/docker_compose_smoke.py --image nanobot:test
 
       - name: Verify old-image upgrade without replacing user data
