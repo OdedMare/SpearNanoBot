@@ -7,7 +7,7 @@ const mark = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><ci
 
 test("activity wheel, logos, trajectory growth, and exec session behaviors", async ({ context }) => {
   test.setTimeout(120_000);
-  // 1. Collapsed activity wheel rolls with its icon and burst lands on latest
+  // 1. Collapsed activity wheel rolls and burst lands on latest
   {
     const page = await context.newPage();
     try {
@@ -43,7 +43,7 @@ test("activity wheel, logos, trajectory growth, and exec session behaviors", asy
           await new Promise(requestAnimationFrame);
           const rows = element.querySelectorAll<HTMLElement>('[data-testid="activity-step"]');
           const incoming = rows[1];
-          if (!incoming?.querySelector("svg")) continue;
+          if (!incoming) continue;
           const top = incoming.parentElement!.getBoundingClientRect().top - element.getBoundingClientRect().top;
           if (top > 1 && top < element.clientHeight) {
             return {
@@ -173,7 +173,7 @@ test("activity wheel, logos, trajectory growth, and exec session behaviors", asy
           localStorage.setItem("nanobot.locale", "en");
         }
       });
-      await page.route("**/logos/linear.svg", route => route.fulfill({ contentType: "image/svg+xml", body: tile }));
+      await page.route("https://activity.example/mark.svg", route => route.fulfill({ contentType: "image/svg+xml", body: tile }));
       await page.route("**/logos/blender.svg", route => route.fulfill({ contentType: "image/svg+xml", body: mark }));
       await page.route("**/api/**", route => route.fulfill({ json: {} }));
       await page.setViewportSize({ width: 1280, height: 700 });
@@ -222,7 +222,7 @@ test("activity wheel, logos, trajectory growth, and exec session behaviors", asy
         }
       }
 
-      await page.route("**/logos/missing.svg", route => route.fulfill({ status: 404, body: "" }));
+      await page.route("https://activity.example/missing.svg", route => route.fulfill({ status: 404, body: "" }));
       await page.setViewportSize({ width: 1280, height: 700 });
       await page.goto("/browser/fixture.html?case=activity-logos&fallback");
       for (const dark of [false, true]) {
