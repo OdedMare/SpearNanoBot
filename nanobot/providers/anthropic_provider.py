@@ -587,7 +587,10 @@ class AnthropicProvider(LLMProvider):
                     "signature": getattr(block, "signature", ""),
                 })
 
-        stop_map = {"tool_use": "tool_calls", "end_turn": "stop", "max_tokens": "length"}
+        stop_map = {
+            "tool_use": "tool_calls", "end_turn": "stop", "max_tokens": "length",
+            "model_context_window_exceeded": "length",
+        }
         finish_reason = stop_map.get(response.stop_reason or "", response.stop_reason or "stop")
 
         usage: LLMUsage | None = None

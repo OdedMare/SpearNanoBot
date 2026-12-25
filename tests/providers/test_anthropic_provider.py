@@ -845,3 +845,12 @@ def test_anthropic_duplicate_tool_id_remapping():
     assert parsed.tool_calls[1].id != "toolu_same"
     assert parsed.tool_calls[1].id.startswith("toolu_")
     assert parsed.tool_calls[1].arguments == {"path": "b.txt"}
+
+
+@pytest.mark.parametrize("reason", ["max_tokens", "model_context_window_exceeded"])
+def test_cut_off_answers_are_continued(reason: str) -> None:
+    response = SimpleNamespace(
+        content=[SimpleNamespace(type="text", text="partial")], stop_reason=reason, usage=None,
+    )
+
+    assert AnthropicProvider._parse_response(response).finish_reason == "length"
