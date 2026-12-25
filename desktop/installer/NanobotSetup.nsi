@@ -301,8 +301,14 @@ Section "Uninstall"
   ; Leave the uninstaller and its registration in place if a file is still locked.
   SetOutPath "$TEMP"
   ClearErrors
-  RMDir /r "$INSTDIR\runtime"
-  IfErrors removal_failed
+  ; NSIS cannot delete paths over 260 characters, which bundled skills can reach.
+  nsExec::Exec '"$SYSDIR\cmd.exe" /d /c rd /s /q "\\?\$INSTDIR\runtime"'
+  Pop $0
+  ClearErrors
+  ${If} ${FileExists} "$INSTDIR\runtime"
+    RMDir /r "$INSTDIR\runtime"
+    IfErrors removal_failed
+  ${EndIf}
   RMDir /r "$INSTDIR\resources"
   IfErrors removal_failed
   ${If} $UninstallRemoveData == "1"
