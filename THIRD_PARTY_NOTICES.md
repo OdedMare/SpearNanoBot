@@ -884,3 +884,11 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 ```
+
+---
+
+## Bundled agent skills (MIT and Apache-2.0)
+
+- **Source**: [mattpocock/skills](https://github.com/mattpocock/skills) and [obra/superpowers](https://github.com/obra/superpowers) (MIT), [anthropics/skills](https://github.com/anthropics/skills) and [openai/skills](https://github.com/openai/skills) (Apache-2.0)
+- **License**: Full text in the `LICENSE.txt` of each skill directory
+- **Bundled**: `nanobot/skills/`. Its `README.md` lists the source, commit and changes of every skill
