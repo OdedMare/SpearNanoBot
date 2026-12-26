@@ -10,6 +10,7 @@ Use the documentation in `references/` beside this skill. It ships with the inst
 | Topic | Entry point |
 |---|---|
 | Setup in a closed network | [Installation](references/closed-network-install.md) |
+| Setup without an `.exe` | [Installation from Python packages](references/install-without-exe.md) |
 | Other setup | [Quick start](references/quick-start.md) |
 | WebUI | [WebUI](references/webui.md) |
 | Provider setup | [Provider cookbook](references/provider-cookbook.md) |

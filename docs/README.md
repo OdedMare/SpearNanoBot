@@ -1,7 +1,7 @@
 # nanobot Documentation
 
 > [!IMPORTANT]
-> This edition is for closed networks. Start with the [installation guide (Hebrew)](./closed-network-install.md). The other pages describe the original nanobot: chat apps, cloud models, web search, image generation, voice, the public skill marketplace and online updates are **not included here**.
+> This edition is for closed networks. Start with the [installation guide (Hebrew)](./closed-network-install.md). If your network does not accept `.exe` files, use [installation without an exe (Hebrew)](./install-without-exe.md). The other pages describe the original nanobot: chat apps, cloud models, web search, image generation, voice, the public skill marketplace and online updates are **not included here**.
 
 Get nanobot running and answering your first message first. Once that works, you can ask nanobot to help you set up the next feature or follow a guide below.
 
